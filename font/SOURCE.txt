@@ -1,0 +1,18 @@
+公开字体来源（保留各自权利归属，仅按用户个人学习用途保存）：
+https://g.nqez.com/font/文鼎ＰＬ简中楷.woff
+https://g.nqez.com/font/HwyPinyin.woff
+https://g.nqez.com/font/HengShuiTi1.woff
+https://g.nqez.com/font/hwyHengShuiTi.woff
+https://g.nqez.com/font/SegoeUIItalic.woff
+https://g.nqez.com/font/xuminH.woff
+https://g.nqez.com/font/HengShuiTi.woff
+https://g.nqez.com/font/Alibaba%20Sans.woff
+https://g.nqez.com/font/nxbbt.woff
+https://g.nqez.com/font/mgt.woff
+
+八款英文字体复用用户已有仓库 https://github.com/kunlun7210/copybook 的文件，
+2026-10-25 与上述官网公开文件逐一核对 SHA256，完全一致。
+旧仓库及 https://kunlun7210.github.io/copybook/ 未作修改。
+原站英文字体菜单注明“本站提供的英文字体仅供测试学习使用”。
+原站版权说明：https://g.nqez.com/html/copyright.html
+附加字体使用本机已安装字体或用户自行提供的字体文件。

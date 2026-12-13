@@ -1,0 +1,2 @@
+document.querySelectorAll('#ksdh a').forEach(a=>{let i=['汉字','拼音','数字','英文'].indexOf(a.textContent.trim());if(i>=0)a.href='#mblist'+(i+1)});document.querySelectorAll('a[href^="/html/"],a[href^="/docs"]').forEach(a=>{if(!a.hash)a.href='help.html'});
+const menu=document.querySelector('.moremenu .layui-nav-item > a');if(menu)menu.addEventListener('click',e=>{e.preventDefault();const child=menu.nextElementSibling;child.style.display=child.style.display==='block'?'none':'block'});

@@ -1,0 +1,104 @@
+@import url('../../../class/zitie/css/fonts.css');
+*{
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+h4{font-size:18px;font-weight: 600;}
+.header{
+	background:#F9F9F9;
+	padding: 0 10px;
+	border-bottom: 1px solid #ededed;
+}
+.topnav{
+	max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    padding: 10px 0;
+    justify-content: space-between;
+	font-size:16px;
+}
+.navright{
+    min-width: 150px;
+    display: flex;
+    justify-content: flex-end;
+}
+.navright a{
+	
+}
+#memico{margin-left:15px;}
+.txnologin{font-size: 22px;font-weight: 500;color:#888;}
+.txlogin{
+	width: 24px;
+    height: 24px;
+	background: url(../img/tx1.png) no-repeat;
+    background-size: 24px;
+    border-radius: 12px;
+}
+.layui-nav{
+	background-color: #F9F9F9;
+	padding:0;
+}
+.layui-nav .layui-nav-item {
+    line-height: 24px;
+}
+.layui-nav .layui-nav-item a {color: #666;padding: 0 20px;}
+.layui-nav .layui-nav-item a:hover{color: #666;}
+.layui-nav .layui-nav-more{border-top-color: rgb(56 56 56 / 70%);}
+.layui-nav .layui-nav-mored{border-color: transparent transparent #6c6c6c;}
+.layui-nav-child {top:40px;left: auto;right: 0;}
+.layui-nav-bar{display:none;}
+.navmenu{
+	display: flex;
+    width: 700px;
+    justify-content: space-evenly;
+	margin-left:80px;
+}
+.navmenu a{
+	margin-right:20px;
+	color: #777;
+}
+.moremenu{
+	display:none;
+	margin-left: 15px;
+}
+.contbox{
+	max-width: 1000px;
+	margin: 10px auto;
+	min-height: calc(100vh - 125px);
+}
+.ztimgbox{
+	text-align:center;
+}
+.footer{
+	padding: 0 10px;
+	border-top: 1px solid #ededed;
+}
+.foot {
+    margin: 0 auto;
+    max-width: 1000px;
+    padding: 15px 0;
+    text-align: center;
+    font-size: 12px;
+    color: #999;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+	line-height: 20px;
+}
+.foot a{
+	color:#999;
+	padding:4px 15px;
+}
+.pageh1{font-size: 24px;
+    text-align: center;
+    margin: 20px 10px;}
+.pagecont{margin: 10px;}
+.pagecont th{font-size:16px;font-weight:700;text-align:center;}
+.pagecont td{text-align:center;}
+.rico{width: 8px;height: 12px; background: url(../../../class/zitie/img/v.png) no-repeat; background-size: 8px; display: inline-block;position: relative;top: 1px;}
+.r_gjvip {background-position: 0px -12px;}
+.r_ptvip {background-position: 0px 0px;}
+#wordsaddform td{padding: 3px;font-size: inherit;}
+#wordsaddform tbody{font-size: 14px;}
+#wordsaddform tbody input{border-width: 0px;height:26px;}

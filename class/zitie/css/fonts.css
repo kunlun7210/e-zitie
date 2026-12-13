@@ -1,0 +1,9 @@
+@font-face {
+    font-family: hy-py;src: url("../../../font/HwyPinyin.woff") format("woff");
+}
+.pyfont{
+    font-family:hy-py;
+}
+.kaiti{
+    font-family:'文鼎ＰＬ简中楷';
+}
