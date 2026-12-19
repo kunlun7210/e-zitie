@@ -7,13 +7,16 @@
   if(window.qrcode.stringToBytesFuncs['UTF-8'])window.qrcode.stringToBytes=window.qrcode.stringToBytesFuncs['UTF-8'];
   const grids=[['tzg','田字格'],['mzg','米字格'],['jcg','交叉格'],['fg','方格'],['hgg','回宫格'],['mhg','米回格'],['thg','田回格'],['chg','长回宫'],['tch','田长回'],['mch','米长回'],['jgg','九宫格'],['shx','双横线'],['hxdwg','定位格'],['none','无格']];
   let template=TEMPLATES.find(t=>location.pathname.split('/').pop()===t.url)||TEMPLATES[0], state, result, page=0, all=false, version=0, timer, undo=[],redo=[],drag=null;
+  const requestedStyle=new URLSearchParams(location.search).get('style');
+  const preset=STYLES.find(x=>x.id===requestedStyle&&StylePresets.target(x)===template.id);
+  const defaultKey='ezt-default-'+template.id+(preset?'-'+preset.id:'');
   const originalId=template.id;
   const englishTemplate=t=>/^(en|danci)/.test(t.id);
   const englishKeys=new Set(['ybzc','tc','fgxxx','mzcs','mh','kh','gzhjj','zckd','dwxys','fonttype','sysfont','wzsxpy','excolor','jxcolor','xtcx','lspacing','cgjj','mkgz','khgd','smwzwz','smwznoheight','enfstyle','enfweight','gezifill','tcwy','lizifill','ljj','ycybz','hzfsize','n','zin','showyc','kcgsl','yhjgz','zkljj','syxx']);
   const chineseKeys=new Set(['n','mh','kh','mhlk','ybzc','tc','bsmb','bsqbys','fonttype','sysfont','gzhjj','bstype','bsxs','pytype','pygxs','pygt','bshsl','pylk','pyfontcs','wzsxpy','bsfsize','syxx','hidenr','xsxm','jxsdyz','khgd','tcwy','talign','ljj','wenzipl','qbsl','qbys','sjqbh','mhpb','yhjgz','wzmhjz','szgs','szdx','zktype','myjl','zkbj','dkzj','zhuyinge']);
   for(const key of ['qdsd','bslkys','lizifill','ycybz','yn','hgtype','fzxlx','zin','lspacing','wzsxwz','zkljj','yeshu','pyghideshow','hzfsize','cgtype','cgjj','showyc','mzcgsl','kcgsl','cigezuhe','khfsize','tchwkg','direction','qbmh','dzgezi','fzwzsize','ygzjgc'])chineseKeys.add(key);
   for(const key of ['bushoucolor','xsszbs','bhjtcolor','bhxtype','jtbhcx','szxspp','showdaewm','justifyContent','xsxhx','zczgs','zkxh','gzbsmb','cchqdcolor'])chineseKeys.add(key);
-  for(const key of ['tablehead','colorstrokes','zucipinyin'])chineseKeys.add(key);
+  for(const key of ['tablehead','colorstrokes','zucipinyin','qmkhsl','mzztjy','autoheight','sktfillcolor','fjtype','syzdbh'])chineseKeys.add(key);
   function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
   function store(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true;}catch{toast('浏览器存储已满，请下载 .ezt 文件保存。');return false;}}
   function defaultWords(t){
@@ -44,7 +47,7 @@
     if(englishTemplate(t)){const opts=t.fields.find(f=>f.name==='fonttype')?.options||[];d.fonttype=(opts.find(o=>Object.hasOwn(o,'selected'))||opts[0])?.value||'HengShuiTi1.woff';}
     if(t.id==='wzlz')d.t='shx';
     if(t.id==='csbsqh'){d.gc='#82b1d0';d.tc='#d6a8b5';}
-    d.words=defaultWords(t);return d;
+    d.words=defaultWords(t);if(preset&&t.id===template.id)Object.assign(d,StylePresets.settings(preset));return d;
   }
   function normalize(s){
     if(!s||typeof s!=='object')throw Error('字帖文件格式错误');
@@ -57,7 +60,7 @@
     d.overlays=Array.isArray(d.overlays)?d.overlays.slice(0,100).filter(x=>['text','image','grid','qr'].includes(x.type)):[];
     return d;
   }
-  const savedDefaults=auditMode?{}:read('ezt-default-'+template.id,{});
+  const savedDefaults=auditMode?{}:read(defaultKey,{});
   if(englishTemplate(template)&&!savedDefaults.englishLayoutVersion)delete savedDefaults.fonttype;
   state=normalize({...defaults(template),...savedDefaults});
   const pending=auditMode?null:sessionStorage.getItem('ezt-import');
@@ -113,8 +116,11 @@
     $('#more-controls').innerHTML='<button type="button" id="font-import">导入字体文件</button>';
   }
   function paintUI(){
-    document.title=template.title+' · E字帖本地版';
-    $('#template-name').textContent=template.title;
+    const current=STYLES.find(x=>x.id===state.styleId&&StylePresets.target(x)===template.id);
+    $('#style-info').innerHTML=current?'<a href="styles.html?tags='+current.tags[0]+'">‹ 样式字帖</a>　<strong>'+E(current.title)+'</strong>　<button type="button" id="compare">查看原样张</button>':'';
+    if(current)$('#compare').onclick=()=>showModal(current.title+' · 原站公开样张','<p>本地版按样张重建，可修改内容和设置。复杂版面可能有差异。</p><img style="width:100%" src="'+E(current.pic)+'">');
+    document.title=(current?.title||template.title)+' · E字帖本地版';
+    $('#template-name').textContent=current?.title||template.title;
     $('#paper-tools').innerHTML=`<b>纸张</b>${field('pagesize','尺寸',{list:'page-sizes',help:'宽,高，单位毫米。支持自定义尺寸。'})}<datalist id="page-sizes">${[['210,297','A4纵'],['297,210','A4横'],['297,420','A3纵'],['420,297','A3横'],['148,210','A5纵'],['210,148','A5横'],['182,257','B5纵'],['195,270','16K纵']].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</datalist><button type="button" class="teal" id="add-image">加图</button><button type="button" class="teal" id="add-text">加字</button><button type="button" class="teal" id="add-grid">加格</button><button type="button" class="teal" id="add-qr" title="二维码">▦</button>${field('yzy','页中页',{options:[['1,1','不分页'],['1,2','横1竖2'],['2,1','横2竖1'],['2,2','横2竖2'],['2,3','横2竖3'],['3,1','横3竖1']]})}${field('showpageon','页码',{type:'number',min:0})}${field('cborder','边框',{help:'粗细-内距-圆角，数值单位为0.1毫米。0为无边框。'})}<button type="button" id="paper-more-btn" class="more-paper" title="纸张边距与背景">＋</button>`;
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米；一个数字代表四边相同。'})+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>'+field('yeshu','空纸页数',{type:'number',min:1,max:100});
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米。'})+field('papercx','纸张出血',{help:'四边扩展尺寸，毫米；例如3或3-3-3-0。'})+field('yzyns','横向内缩',{type:'number',min:0,max:50})+field('yzynszx','纵向内缩',{type:'number',min:0,max:50})+field('secondfont','次字体',{class:'wide'})+field('toolbc','显示标尺',{type:'checkbox'})+(template.id==='kong'?field('yeshu','生成页数',{type:'number',min:1,max:100}):'')+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>';
@@ -135,6 +141,17 @@
     if(englishTemplate(template))englishControls();
     else if(!['sjstklxt','sxlstklxt','ssjslxt','csfjsf'].includes(template.id))chineseControls();
     else mathControls();
+    if(current&&state.layout){
+      const extra=[];
+      if(!form.elements.namedItem('yhjgz')&&!['word','split','examples'].includes(state.layout))extra.push(field('yhjgz','每行列数',{type:'number',min:1,max:8}));
+      $('#main-controls').insertAdjacentHTML('beforeend',extra.join(''));
+      $('#words').placeholder='每行一项，请参考示例输入';
+      $('.hint').textContent=({split:'用 / 分隔不同颜色的字母组，如 stu/dent|/ˈstjuːdənt/|学生',word:'每行输入 单词|音标|释义|例句|例句翻译',examples:'每行输入 单词释义|英文例句中文翻译',parts:'每行输入 单词|音标|词性与释义|其他释义',dictation:'每行一个下划线 _ 表示一个空位，#句子 开始整行听写。',correct:'每行输入英文和中文提示，_ 表示空位，#句子 开始整行听写。'})[state.layout]||'每行一项，英文后可直接接中文释义。@@ 可分页。';
+    }
+    if(current&&state.exam)$('.hint').textContent='每行一道题，格式为 题型|内容。可选拼音、组词、填表、临写、诗句、方格、横线。用 @@ 分页。';
+    if(current?.id==='24786')$('.hint').textContent='每行输入 笔画名称|例字|书写要点。每页并排两组。';
+    if(current?.id==='47773')$('.hint').textContent='每行一组，词语间用空格分隔。可调整部首颜色和空行数量。';
+    extraTools();
     for(const name of ['words','titlestr','headcont','footcont'])form.elements.namedItem(name).value=state[name];
     $('#template-select').innerHTML=TEMPLATES.map(t=>`<option value="${E(t.id)}" ${t.id===template.id?'selected':''}>${E(t.title)}</option>`).join('');
     $('#add-text').onclick=()=>editOverlay({type:'text',content:'认真书写',x:20,y:20,w:65,h:15,size:6});
@@ -239,13 +256,60 @@
     $('#alphabet-preset').onclick=()=>insertWords('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
   }
   function insertWords(s){checkpoint();const el=$('#words'),p=el.selectionStart||el.value.length;state.words=el.value.slice(0,p)+s+el.value.slice(el.selectionEnd||p);el.value=state.words;el.setSelectionRange(p+s.length,p+s.length);refreshCount();schedule();}
+  function extraTools(){
+    const bar=$('#extra-tools');
+    bar.innerHTML='<button type="button" id="xlsx-out">导出 Excel</button><button type="button" id="mix">混合打印</button><button type="button" id="font-out">导出自备字体</button><button type="button" id="stamp">页脚标识</button>'+(!englishTemplate(template)?'<button type="button" id="animate">笔顺动画 / GIF</button>':'');
+    $('#xlsx-out').onclick=()=>{
+      sync();const book=XLSX.utils.book_new(),rows=state.words.split('\n').map(line=>[line,...line.split('|')]);
+      XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'字帖内容');
+      const data=Object.entries(state.charData||{}).map(([c,d])=>[c,d.py,d.radical,d.structure,d.words,d.sentence,d.note]);
+      if(data.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['字','拼音','部首','结构','组词','造句','要点'],...data]),'附加数据');
+      XLSX.writeFile(book,exportName('xlsx'));
+    };
+    $('#stamp').onclick=()=>editOverlay({type:'text',content:'每日练习',x:15,y:parseFloat(state.pagesize.split(',')[1])-10,w:55,h:7,size:4,color:'#888888'});
+    $('#font-out').onclick=async()=>{
+      const font=state.customFont;if(!font||!String(font.data).startsWith('data:'))return toast('请先在全部配置中导入自己的字体文件');
+      download(await (await fetch(font.data)).blob(),font.file);
+    };
+    $('#mix').onclick=()=>{
+      const lib=read('ezt-library',[]);
+      showModal('混合打印','<p>先保存其他模板，再勾选要追加到当前字帖后面的文件。纸张尺寸须一致。</p>'+lib.map((x,i)=>'<p><label><input type="checkbox" data-mix="'+i+'"> '+E(x.name)+'</label></p>').join('')+'<button class="primary" id="print-mix">打印所选字帖</button>');
+      $('#print-mix').onclick=()=>{const docs=Array.from(modal.querySelectorAll('[data-mix]:checked'),el=>lib[el.dataset.mix]);if(!docs.length)return toast('请先勾选保存的字帖');modal.close();printDoc(docs);};
+    };
+    if($('#animate'))$('#animate').onclick=async()=>{
+      const chars=[...new Set([...state.words].filter(c=>/[一-鿿]/.test(c)))];if(!chars.length)chars.push('永');
+      showModal('笔顺动画','<canvas width="400" height="400" id="stroke-film" style="display:block;width:min(100%,320px);margin:8px auto"></canvas><div class="modal-grid"><label>汉字<select id="stroke-char">'+chars.map(c=>'<option>'+c+'</option>').join('')+'</select></label><label>每笔毫秒<input id="speed" type="number" min="80" max="3000" value="450"></label><label>笔画颜色<input type="color" id="pen" value="#242424"></label><label>水印<input id="watermark" maxlength="20"></label></div><div class="modal-actions"><button id="play">重播</button><button class="primary" id="save-gif">导出 GIF</button></div>');
+      const canvas=$('#stroke-film'),ctx=canvas.getContext('2d');let timer,seq=0;
+      function frame(paths,n){
+        ctx.fillStyle='white';ctx.fillRect(0,0,400,400);ctx.strokeStyle=state.gc;ctx.lineWidth=2;ctx.strokeRect(10,10,380,380);
+        ctx.save();ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(10,200);ctx.lineTo(390,200);ctx.moveTo(200,10);ctx.lineTo(200,390);ctx.stroke();ctx.restore();
+        ctx.save();ctx.translate(24,333);ctx.scale(352/1024,-352/1024);
+        paths.forEach((p,i)=>{ctx.fillStyle=i>=n?'#e6e6e6':i===n-1?state.bsmb:$('#pen').value;ctx.fill(new Path2D(p));});ctx.restore();
+        ctx.fillStyle='#777';ctx.font='16px sans-serif';ctx.fillText($('#watermark').value,20,380,350);
+      }
+      async function play(save=false){
+        clearInterval(timer);const key=++seq,c=$('#stroke-char').value,delay=N($('#speed').value,450,80,3000);
+        await Worksheet.loadChars(c);if(key!==seq||!canvas.isConnected)return;
+        const paths=Worksheet.cache.get(c)?.strokes;if(!paths){ctx.clearRect(0,0,400,400);return toast('字库暂无该字笔顺');}
+        if(save){
+          const gif=gifenc.GIFEncoder();
+          for(let i=0;i<=paths.length;i++){frame(paths,i);const rgba=ctx.getImageData(0,0,400,400).data,palette=gifenc.quantize(rgba,64);gif.writeFrame(gifenc.applyPalette(rgba,palette),400,400,{palette,delay:i===paths.length?delay*3:delay,repeat:0});}
+          gif.finish();download(new Blob([gif.bytes()],{type:'image/gif'}),c+'-笔顺.gif');return;
+        }
+        let i=0;frame(paths,i);timer=setInterval(()=>{if(!canvas.isConnected||!modal.open||i>=paths.length){clearInterval(timer);return;}frame(paths,++i);},delay);
+      }
+      modal.addEventListener('close',()=>{seq++;clearInterval(timer)},{once:true});
+      $('#stroke-char').onchange=$('#speed').onchange=$('#pen').onchange=$('#watermark').onchange=$('#play').onclick=()=>play();
+      $('#save-gif').onclick=()=>play(true).catch(err=>toast(err.message));play();
+    };
+  }
   function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}
-  function exportName(ext){return (state.titlestr?.split('@@')[0]||template.title).replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;}
-  function saveFile(){sync();const data={format:'ezt-local',version:1,template:template.id,savedAt:new Date().toISOString(),state};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),exportName('ezt'));let library=read('ezt-library',[]);library=library.filter(x=>x.name!==exportName('ezt'));library.unshift({...data,name:exportName('ezt')});store('ezt-library',library.slice(0,20));toast('已下载本地字帖文件');}
+  function exportName(ext){return (state.titlestr?.split('@@')[0]||STYLES.find(x=>x.id===state.styleId)?.title||template.title).replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;}
+  function saveFile(){sync();const data={format:'ezt-local',version:1,template:template.id,savedAt:new Date().toISOString(),state};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),exportName('ezt'));let library=read('ezt-library',[]);library=library.filter(x=>x.name!==exportName('ezt'));library.unshift({...data,name:exportName('ezt')});store('ezt-library',library);toast('已下载本地字帖文件');}
   function loadDocument(data){
     if(!data||typeof data!=='object')throw Error('文件内容不是有效字帖');
     const target=TEMPLATES.find(x=>x.id===(data.template||data.mobanfile));
-    if(target&&target.id!==template.id){sessionStorage.setItem('ezt-import',JSON.stringify({template:target.id,state:data.state||data}));location.href=target.url;return;}
+    const sid=(data.state||data).styleId;if(target&&(target.id!==template.id||(sid||null)!==requestedStyle)){sessionStorage.setItem('ezt-import',JSON.stringify({template:target.id,state:data.state||data}));location.href=target.url+(sid?'?style='+encodeURIComponent(sid):'');return;}
     checkpoint();state=normalize(data.state||data);paintUI();page=0;all=false;renderNow();modal.close();
   }
   $('#file-picker').onchange=async e=>{
@@ -276,11 +340,19 @@
       img.onerror=()=>{URL.revokeObjectURL(url);toast('当前浏览器无法导出此页图片，请使用 SVG 或打印。');};img.src=url;
     }catch(e){toast(e.message);}
   }
-  async function printDoc(){
+  async function printDoc(docs=[]){
     if(!hasContent())return;
     const w=window.open('','_blank');if(!w){toast('请允许本地页面打开打印窗口');return;}
     sync();const rendered=await renderNow();if(!rendered){w.close();return;}
-    let sheets=result.sheets.map(svg=>'<div class="print-page">'+svg+'</div>').join('');
+    const printSheets=[...rendered.sheets];
+    try{for(const doc of docs){
+      const other=TEMPLATES.find(t=>t.id===doc.template);
+      if(!other)throw Error('无法识别追加的模板');
+      const rr=await Worksheet.render(doc.state,other);
+      if(rr.width!==rendered.width||rr.height!==rendered.height)throw Error('请选用相同纸张尺寸的字帖');
+      printSheets.push(...rr.sheets);
+    }}catch(err){w.close();toast(err.message);return;}
+    let sheets=printSheets.map(svg=>'<div class="print-page">'+svg+'</div>').join('');
     const imported=state.customFont?`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`:'';
     w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${E(new URL('.',location.href).href)}"><title>${E(exportName(''))}</title><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${imported}@page{size:${result.width}mm ${result.height}mm;margin:0}html,body{margin:0;padding:0}body{background:#eee;line-height:0}.print-page{margin:12px auto;width:${result.width}mm;height:${result.height-1}mm;overflow:hidden;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}.sheet{display:block;margin:0;width:${result.width}mm;height:${result.height}mm;background:white}.overlay-hit{display:none}button{display:block;margin:20px auto;padding:12px 28px;font-size:16px}@media print{body{background:white}button{display:none}.print-page{margin:0}}</style></head><body><button onclick="window.print()">打印 / 另存为 PDF</button>${sheets}</body></html>`);w.document.close();await w.document.fonts.ready;w.focus();w.print();
   }
@@ -295,13 +367,13 @@
   form.addEventListener('change',e=>{if(e.target.id==='template-select')location.href=TEMPLATES.find(t=>t.id===e.target.value).url;else if(e.target.name){sync();schedule();}});
   form.onsubmit=e=>{e.preventDefault();sync();renderNow();toast('已在本地生成字帖');};
   $('#advanced').onclick=()=>{$('#more-controls').classList.toggle('hidden');$('#advanced').textContent=$('#more-controls').classList.contains('hidden')?'▦ 全部配置':'▦ 收起配置';};
-  $('#save-config').onclick=()=>{sync();const d={...state};delete d.words;delete d.overlays;delete d.background;if(d.customFont)d.sysfont='';delete d.customFont;if(store('ezt-default-'+template.id,d))toast('已保存此模板的默认配置');};
+  $('#save-config').onclick=()=>{sync();const d={...state};delete d.words;delete d.overlays;delete d.background;if(d.customFont)d.sysfont='';delete d.customFont;if(store(defaultKey,d))toast('已保存此模板的默认配置');};
   $('#reset-config').onclick=()=>{checkpoint();state=normalize(defaults(template));paintUI();renderNow();toast('已恢复模板默认配置');};
   $('#save-file').onclick=saveFile;$('#open-file').onclick=()=>$('#file-picker').click();$('#import-excel').onclick=()=>$('#file-picker').click();
   $('#clear-words').onclick=()=>{checkpoint();state.words='';$('#words').value='';refreshCount();schedule();};
   $('#presets').onclick=presets;$('#shape-input').onclick=presets;$('#template-gallery').onclick=()=>location.href='styles.html';
   $('#undo').onclick=()=>history('undo');$('#redo').onclick=()=>history('redo');$('#library').onclick=e=>{e.preventDefault();showLibrary();};
-  $('#print').onclick=printDoc;$('#svg-export').onclick=exportSVG;$('#png-export').onclick=exportPNG;$('#show-all').onclick=()=>{all=!all;drawPreview();};
+  $('#print').onclick=()=>printDoc();$('#svg-export').onclick=exportSVG;$('#png-export').onclick=exportPNG;$('#show-all').onclick=()=>{all=!all;drawPreview();};
   $('#preview').addEventListener('dblclick',e=>{const g=e.target.closest('[data-overlay]');if(g)editOverlay(state.overlays.find(x=>x.id===g.dataset.overlay));});
   $('#preview').addEventListener('pointerdown',e=>{
     const g=e.target.closest('[data-overlay]');if(!g)return;const item=state.overlays.find(x=>x.id===g.dataset.overlay);if(!item)return;

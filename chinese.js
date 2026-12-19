@@ -10,13 +10,155 @@
     const drawCell=(c,x,y,size,kind='j',py=false)=>{
       const ph=py?size*.34:0,hidePy=['py','pywz'].includes(s.hidenr)||s.charData?.[c]?.hidePy,hideChar=['wz','pywz'].includes(s.hidenr)||s.charData?.[c]?.hideChar;
       let out=py&&s.pyghideshow!==false?grid(x,y,size,ph,'pinyin',s):'';
-      if(py&&c&&!hidePy)out+=text(pinyin(c),x+size/2,y+ph*.76,ph*.65,kind==='l'?ink:trace,'middle','LocalPinyin');
-      out+=grid(x,y+ph,size,size,s.t||'tzg',{...s,cellFill:kind==='l'?s.lizifill:''});
+      if(py&&c&&kind!=='i'&&!hidePy)out+=text(pinyin(c),x+size/2,y+ph*.76,ph*.65,kind==='l'?ink:trace,'middle','LocalPinyin');
+      out+=grid(x,y+ph,size,size,s.t||'tzg',{...s,cellFill:kind==='l'?(s.sktfillcolor?.trim()||s.lizifill):''});
       if(c&&kind!=='i'&&!hideChar)out+=glyph(c,x,y+ph,size,size,kind==='l'?ink:trace,s);
       return out;
     };
     function tinyStrokes(c,x,y,maxWidth,maxHeight=3.5){const d=cache.get(c);if(!d)return '';const requested=Math.abs(N(s.bsfsize,0))*25.4/96,size=Math.min(maxHeight,requested||maxHeight,maxWidth/(d.strokes.length+1));return d.strokes.map((_,i)=>glyph(c,x+i*size,y,size,size,trace,{...s,syxx:'fill',fsize:100},i+1,true)).join('');}
     const characters=tokens(s.words);
+    if(s.exam){
+      const titles={拼音:'看拼音写汉字',组词:'读一读，组词',填表:'填写汉字信息',临写:'观察例字，描红并临写',诗句:'工整抄写诗句',方格:'在方格里抄写',横线:'在横线上抄写'};
+      const columns=Math.max(1,Math.min(3,Math.floor(w/65))),cw=w/columns,h=e.pageHeight/2;
+      const tasks=[];
+      for(const line of String(s.words).split('\n').filter(v=>v.trim())){
+        const [key,...rest]=line.split('|'),type=Object.hasOwn(titles,key)?key:'临写';
+        const chars=[...(rest.length?rest.join('|'):line).replace(/\s/g,'')];
+        const limit=({组词:6,填表:5,拼音:12,临写:12,横线:45})[type]||24;
+        for(let j=0;j<chars.length;j+=limit)tasks.push({type,chars:chars.slice(j,j+limit)});
+      }
+      for(let off=0;off<tasks.length;off+=columns*2){
+        if(off)blocks.push({break:true});
+        blocks.push({height:e.pageHeight,gap:0,draw(x,y){
+          let out='';
+          tasks.slice(off,off+2*columns).forEach(({type,chars},i)=>{
+            const left=x+Math.floor(i/2)*cw,top=y+(i%2)*h,xx=left+4,yy=top+13,width=cw-8,hh=h-17;
+            const scale=Math.min(1,cw/70,h/80);
+            out+=grid(left,top,cw,h,'fg',{...s,gzyj:0,fjtype:''})+text((off+i+1)+'．'+titles[type],xx,top+8*scale,4.5*scale,ink,'start','LocalKai');
+            if(type==='填表'){
+              const row=hh/(chars.length+1),unit=width/5;
+              ['例字','拼音','部首','笔画','组词'].forEach((v,c)=>{
+                for(let r=0;r<=chars.length;r++){
+                  out+=grid(xx+c*unit,yy+r*row,unit,row,'fg',s);
+                  if(!r||!c)out+=text(r?chars[r-1]:v,xx+(c+.5)*unit,yy+(r+.62)*row,Math.min(4*scale,row*.55),ink,'middle');
+                }
+              });
+            }else if(type==='组词'){
+              const row=hh/chars.length;
+              chars.forEach((v,r)=>{out+=text(v+'（　　　　）（　　　　）',xx,yy+(r+.6)*row,Math.min(row*.64,width/14),ink);});
+            }else if(type==='横线'){
+              const fs=Math.min(5*scale,width/16);
+              for(let r=0;r<3;r++){
+                const dy=yy+(r*2+.7)*hh/6;
+                out+=text(chars.slice(r*15,r*15+15).join(''),xx,dy,fs,ink)+path('M'+xx+','+(dy+hh/6)+'h'+width,color);
+              }
+            }else{
+              const py=type==='拼音',copy=type==='临写',count=py||copy?6:8,rows=Math.ceil(chars.length/count);
+              const size=Math.min(width/count,hh/(rows*(py?1.85:copy?3.4:2.4))),gap=hh/rows;
+              chars.forEach((v,j)=>{
+                const dx=xx+(j%count)*width/count+(width/count-size)/2,dy=yy+Math.floor(j/count)*gap;
+                if(py)out+=text(pinyin(v),dx+size/2,dy+.34*size,.245*size,ink,'middle','LocalPinyin')+grid(dx,dy+size*.5,size,size,s.t,s);
+                else{
+                  const opt={...s,t:type==='方格'?'fg':s.t};
+                  out+=glyph(v,dx,dy,size,size,ink,opt);
+                  for(let r=1;r<=(copy?2:1);r++){
+                    out+=grid(dx,dy+size*r,size,size,opt.t,opt);
+                    if(copy&&r===1)out+=glyph(v,dx,dy+size*r,size,size,trace,opt);
+                  }
+                }
+              });
+            }
+          });
+          return out;
+        }});
+      }
+      return blocks;
+    }
+    if(s.styleId==='47773'){
+      const cols=Math.max(1,Math.floor(w/base)),cell=w/cols,blank=N(s.kh,1,0,10);
+      for(const line of String(s.words).split('\n')){
+        const chars=[...line.trim()];
+        for(let pos=0;pos<chars.length;pos+=cols){
+          blocks.push({height:cell*(1.34+blank),gap:step,draw(x,y){
+            let out='';
+            for(let j=0;j<cols;j++){
+              const c=chars[pos+j]?.trim(),xx=x+cell*j;
+              out+=drawCell(c,xx,y,cell,'l',s.pytype!=='none');
+              for(let k=0;k<blank;k++)out+=drawCell('',xx,y+cell*(1.34+k),cell,'i');
+            }return out;
+          }});
+        }
+      }return blocks;
+    }
+    if(s.styleId==='24786'){
+      const columns=w>150?2:1,cw=w/columns,lines=String(s.words).split('\n').filter(Boolean);
+      for(let i=0;i<lines.length;i+=columns){
+        const h=e.pageHeight;if(i)blocks.push({break:true});
+        blocks.push({height:h,gap:0,draw(x,y){
+          let out='';
+          lines.slice(i,i+columns).forEach((line,k)=>{
+            const parts=line.split('|'),[title,sample,note]=parts.length>1?parts:['例字',line,''];
+            const xx=x+cw*k+3,width=cw-6,fs=Math.min(4,width/30),chars=[...sample],cell=Math.min(width/7,(h-30)/Math.max(1,chars.length));
+            out+=text(title,xx,y+8,fs*1.45,ink)+text(note,xx,y+17,Math.min(fs,width/Math.max(1,[...note].length)),ink);
+            chars.forEach((v,r)=>{
+              const yy=y+23+cell*r;
+              for(let j=0;j<7;j++)out+=drawCell(v,xx+j*cell,yy,cell,j===0?'l':j<3?'j':'i');
+            });
+          });return out;
+        }});
+      }return blocks;
+    }
+    if(id==='xingmingzdzt'){
+      const [standard,whole]=String(s.mzztjy||'1-0').split('-').map(v=>Math.round(N(v,0,0,30)));
+      if(!standard&&!whole)throw Error('每种页数至少有一项大于 0，如 1-1');
+      const names=String(s.words||'').split(/\s+/).filter(Boolean);
+      if(names.length*(standard+(whole||0))>300)throw Error('本次姓名练习超过 300 页，请分批生成');
+      for(const name of names){
+        const chars=[...name],py=!!s.pytype&&s.pytype!=='none',cell=Math.min(base,w/chars.length),cols=Math.floor(w/cell),rh=cell*(py?1.34:1),gap=Math.max(0,step);
+        const rows=Math.max(1,Math.floor((e.pageHeight+gap)/(rh+gap)));
+        for(let page=0;page<standard+(whole||0);page++){
+          if(blocks.length)blocks.push({break:true});
+          const single=page<standard?Math.min(rows-1,chars.length*(N(s.mh,1,1,20)+N(s.kh,0,0,20))):0;
+          for(let r=0;r<rows;r++){
+            const cycle=N(s.mh,1,1,20)+N(s.kh,0,0,20),individual=r<single,blank=individual?r%cycle>=N(s.mh,1,1,20):r>single&&r>=rows-N(s.qmkhsl,1,0,20);
+            blocks.push({height:rh,gap:r===rows-1?0:gap,draw(x,y){
+              let out='';for(let i=0;i<cols;i++){
+                const c=individual?chars[Math.floor(r/cycle)]:chars[i%chars.length],xx=x+i*cell;
+                const kind=blank||(!individual&&i>=cols-cols%chars.length)?'i':individual?(i===0?'l':'j'):(r===single&&i<chars.length?'l':'j');
+                if(individual&&s.bstype==='gezi'&&r%cycle===0&&!blank&&i>0&&i<=cache.get(c)?.strokes.length)out+=drawCell(c,xx,y,cell,'i',py)+glyph(c,xx,y+rh-cell,cell,cell,ink,s,i,true);
+                else if(s.styleId==='56007'&&kind==='j')out+=drawCell(c,xx,y,cell,'i',py)+glyph(c,xx,y+rh-cell,cell,cell,trace,s,Math.max(0,(cache.get(c)?.strokes.length||0)-Math.floor(i/chars.length)-r));
+                else out+=drawCell(c,xx,y,cell,s.styleId==='31375'&&individual&&r%cycle>0&&!blank?'j':kind,py);
+              }return out;
+            }});
+          }
+        }
+      }return blocks;
+    }
+    if(id==='diyszmb'&&s.styleId){
+      const title=window.STYLES?.find(x=>x.id===s.styleId)?.title||'',cols=Math.round(N(s.yhjgz,1,1,5)),slot=w/cols;
+      const doPy=s.pytype&&s.pytype!=='none',big=/加大|大格|图解/.test(title),meta=/偏旁|部首|结构/.test(title),writing=/要点|讲解|口诀|说明/.test(title),word=/组词|词语|成语/.test(title),sentence=/造句/.test(title);
+      const cell=Math.min(base,slot/(big?4:3)),scale=big?2:1,ph=doPy?cell*.34:0,rows=Math.max(scale,N(s.mh,1,0,20)+N(s.kh,1,0,20)),extra=(meta?6:0)+(word?8:0)+(sentence?8:0)+(writing?8:0);
+      const h=rows*cell+ph+extra+7;
+      for(let k=0;k<characters.length;k+=cols){
+        const group=characters.slice(k,k+cols);
+        if(k&&/每字一页/.test(title))blocks.push({break:true});
+        blocks.push({height:h,gap:s.autoheight?Math.max(2,step):step,draw(x,y){
+          let out='';group.forEach((c,j)=>{
+            const d=info(c),xx=x+j*slot,yy=y+7+ph,count=Math.floor(slot/cell);
+            if(N(s.zkxh))out+=text(N(s.zkxh)+k+j,xx,y+4,3,ink);
+            if(s.bstype!=='none')out+=tinyStrokes(c,xx+6,y,slot-7,6);
+            if(doPy)out+=text(d.py||pinyin(c),xx+cell*scale/2,yy-1,ph*.72,ink,'middle','LocalPinyin');
+            out+=drawCell(c,xx,yy,cell*scale,'l');
+            for(let r=0;r<rows;r++)for(let i=r<scale?scale:0;i<count;i++)out+=drawCell(c,xx+i*cell,yy+r*cell,cell,r<N(s.mh,1)?'j':'i');
+            let ty=yy+rows*cell;
+            if(meta)out+=text('部首 '+d.radical+'    '+d.structure,xx,ty+=5,3.5,ink);
+            if(word)out+=text('组词  '+(d.words||'（            ）（            ）'),xx,ty+=7,3.8,ink);
+            if(sentence)out+=text('造句  '+(d.sentence||'____________________________'),xx,ty+=7,3.8,ink);
+            if(writing)out+=text('书写要点  '+(d.note||'________________'),xx,ty+=7,3.5,ink);
+          });return out;
+        }});
+      }return blocks;
+    }
     const lessons=new Set(['zdyszlx','jdszt','pyzdyszlx','diyszmb','dyzszt','dgszt','diyszt','sxydszt','ppbsszt','bhlzlzt','bhlzydewm','szpyzcmx']);
     if(lessons.has(id)){
       const large=['dyzszt','dgszt','diyszt','sxydszt','bhlzlzt','bhlzydewm'].includes(id);
@@ -121,9 +263,9 @@
         const per=Math.max(1,Math.floor(w/Math.max(1,unitWidth))),types=s.cigezuhe==='all'?['tg','fg','hx','kh']:(s.cigezuhe?.match(/tg|fg|hx|kh/g)||[]);
         for(let start=0;start<parts.length;start+=per){const row=parts.slice(start,start+per);blocks.push({height,gap:step,draw(x,y){let out='';const offset=s.justifyContent==='center'?(w-row.length*unitWidth)/2:s.justifyContent==='flex-end'?w-row.length*unitWidth:0,spread=s.justifyContent==='space-between'&&row.length>1?(w-row.length*unitWidth)/(row.length-1):0;x+=offset;for(let j=0;j<row.length;j++){
           const kind=row[j],type=types[(start+j)%types.length]||s.cgtype||'glg',xx=x+j*(unitWidth+spread)+space,pyh=py?base*.34:0;
-          if(py){for(let i=0;i<length;i++){if(s.pyghideshow!==false)out+=grid(xx+i*base,y,base,pyh,'pinyin',s);if(kind!=='i'||id==='kpyxzzc')out+=text(pinyin(letters[i]),xx+(i+.5)*base,y+pyh*.76,pyh*.64,kind==='l'?ink:trace,'middle','LocalPinyin');}}
+          if(py){for(let i=0;i<length;i++){if(s.pyghideshow!==false)out+=grid(xx+i*base,y,base,pyh,'pinyin',s);if(s.hidenr!=='py'&&(kind!=='i'||id==='kpyxzzc'))out+=text(pinyin(letters[i]),xx+(i+.5)*base,y+pyh*.76,pyh*.64,kind==='l'?ink:trace,'middle','LocalPinyin');}}
           for(let i=0;i<length;i++){
-            if(['glg','tg','fg'].includes(type))out+=grid(xx+i*base,y+pyh,base,base,type==='fg'?'fg':s.t,{...s,cellFill:kind==='l'?s.lizifill:''});
+            if(['glg','tg','fg'].includes(type))out+=grid(xx+i*base,y+pyh,base,base,type==='fg'?'fg':s.t,{...s,cellFill:kind==='l'?(s.sktfillcolor?.trim()||s.lizifill):''});
             if(kind!=='i'&&!(id==='kpyxzzc'&&s.hidenr==='wz'))out+=glyph(letters[i],xx+i*base,y+pyh,base,base,kind==='l'?ink:trace,s);
           }
           if(type==='xhx'||type==='hx')out+=path(`M${xx},${y+height-.6}h${length*base}`,color,.2);

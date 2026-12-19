@@ -25,9 +25,15 @@
   function py(c) { if(!c)return '';try { return window.pinyinPro.pinyin(c, {toneType:'symbol',type:'array',nonZh:'consecutive'}).join(' '); } catch { return ''; } }
   function grid(x,y,w,h,type,s) {
     if (type === 'none') return '';
+    const extra=String(s.fjtype||'').trim();
+    if(extra==='zhgzkz'&&s.combo?.length)type=s.combo[Math.abs(Math.round(x/w))%s.combo.length].grid||type;
     const c = s.gc, r = Math.min(num(s.gzyj,0)/100*w/2, w/2), rawOpacity=num(s.bjtmd,100,0,100.9), a = Math.floor(rawOpacity)/100;
     let out = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${esc(s.cellFill||'white')}" fill-opacity="${a}" stroke="${esc(c)}" stroke-width=".18"/>`;
     const line = d => `<g opacity="${rawOpacity%1?Math.round(rawOpacity%1*10)/10:1}">${path(d,c,.12,'0.7 0.7')}</g>`;
+    if(extra.includes('skt'))out+='<rect x="'+x+'" y="'+y+'" width="'+w/2+'" height="'+h+'" fill="'+esc(s.sktfillcolor?.trim()||c)+'" opacity=".15"/>';
+    if(extra.includes('tjt'))out+=line('M'+x+','+y+'l'+w+','+h+' M'+(x+w)+','+y+'l-'+w+','+h);
+    if(extra.includes('jgt'))out+=line('M'+(x+w*.3)+','+y+'v'+h+' M'+x+','+(y+h*.35)+'h'+w);
+    if(extra.includes('dzt'))for(let a=1;a<6;a++)for(let b=1;b<6;b++)out+='<circle cx="'+(x+w*a/6)+'" cy="'+(y+h*b/6)+'" r=".16" fill="'+esc(c)+'"/>';
     if (['tzg','mzg','thg','mhg','tch','mch'].includes(type)) out += line(`M${x+w/2},${y}v${h} M${x},${y+h/2}h${w}`);
     if (['mzg','jcg','mhg','mch'].includes(type)) out += line(`M${x},${y}l${w},${h} M${x+w},${y}l${-w},${h}`);
     if (type === 'jgg') out += line(`M${x+w/3},${y}v${h} M${x+2*w/3},${y}v${h} M${x},${y+h/3}h${w} M${x},${y+2*h/3}h${w}`);
@@ -45,6 +51,8 @@
   }
   function glyph(c,x,y,w,h,color,s,progress=null,last=false,omit=null) {
     if (!c || c === '□') return '';
+    if(progress===null&&s.syzdbh==='ktbc'&&!cache.get(c))s={...s,sysfont:'',fonttype:'LocalKai'};
+    if(progress!==null&&s.syzdbh==='on'&&s.sysfont&&cache.get(c)&&progress>=cache.get(c).strokes.length)progress=null;
     const style = s.syxx || 'fill', data = cache.get(c);
     const isDefault = !s.sysfont && (!s.fonttype || s.fonttype==='楷体' || s.fonttype==='LocalKai');
     const scale = num(s.fsize,100,30,180)/100;

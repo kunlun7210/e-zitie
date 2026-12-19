@@ -72,6 +72,76 @@
       }
       if(current.length||!count)flush();
     }
+    if(s.layout && !['word','examples','split'].includes(s.layout)){
+      const mode=s.layout, ink=s.ybzc||'#111', pen=s.tc||'#ccc', color=s.gc||'#333';
+      const cols=Math.round(number(s.yhjgz,1,1,8)),space=Math.min(width/(2*cols),number(s.zkljj,40)/10);
+      const label=(v,x,y,w,fill=ink,fs=4)=>'<text x="'+x+'" y="'+y+'" fill="'+esc(fill)+'" font-family="LocalKai, serif" font-size="'+Math.min(fs,w/Math.max(1,[...v].length))+'">'+esc(v)+'</text>';
+      function write(v,x,y,w,fill){
+        const scale=Math.min(1,w/Math.max(1,window.LocalFonts.measure(v,g.size,s)));
+        return window.LocalFonts.draw(v,x,y+g.height*2/3+g.offset,g.size*scale,fill,s);
+      }
+      let pending=[],full=false;
+      function flush(){
+        if(!pending.length)return;
+        const items=pending; pending=[];
+        const correction=mode==='correct'&&!full, usable=width*(correction?.83:1),count=full?1:cols,slot=(usable-space*(count-1))/count;
+        const h=g.rowHeight,extra=['translate','meaning','repeat','parts'].includes(mode)?7:mode==='bilingual'?h+8:0;
+        const repeats=1+empty+Math.max(0,mh-1);
+        for(let r=0;r<repeats;r++)blocks.push({height:h+(r?0:extra),gap,draw(x,y){
+          let out='';
+          if(correction)out+=line('M'+(x+usable+1)+','+y+'v'+(h+gap),color,.2)+label('订正',x+usable+3,y+4,width-usable-4,color,3);
+          items.forEach((item,i)=>{
+            const xx=x+i*(slot+space),p=item.split('|'),part=splitDescription(p[0]),en=part.en==='_'?'':part.en,cn=part.cn||p[1]||'';
+            const left=slot*.38, yy=y+(mode==='translate'&&!r?extra:0),show=r===0||r<mh;
+            if(mode==='plain'||mode==='guide'){
+              out+=line('M'+xx+','+(y+g.height*2/3)+'h'+slot,color,.22);
+              if(mode==='guide')out+=line('M'+xx+','+(y+g.height/3)+'h'+slot,color,.12,'1 1');
+              if(show)out+=write(en,xx+1,y,slot-2,r?pen:ink);return;
+            }
+            if(mode==='bilingual'){
+              const chars=[...cn],n=Math.floor(slot/g.height);
+              if(!r)out+=label(en+'   '+window.pinyinPro.pinyin(cn),xx,y+5,slot,ink,4);
+              for(let k=0;k<n;k++){
+                const px=xx+k*g.height,py=y+(r?0:7);
+                out+=line('M'+px+','+py+'h'+g.height+'v'+g.height+'h-'+g.height+'Z',color,.18);
+                if(show&&chars.length)out+=label(chars[k%chars.length],px+1,py+g.height*.82,g.height-2,k<chars.length?ink:pen,g.height*.8);
+              }
+              if(!r){let at=xx;for(const c of chars){const strokes=window.Worksheet.cache.get(c)?.strokes||[],size=Math.min(g.height,slot/Math.max(1,chars.length*strokes.length));for(let j=0;j<strokes.length;j++){out+='<g transform="translate('+at+','+(y+7+h+size*.88)+') scale('+size/1024+','+(-size/1024)+')">'+strokes.slice(0,j+1).map(d=>'<path fill="'+esc(ink)+'" d="'+d+'"/>').join('')+'</g>';at+=size;}}}return;
+            }
+            if(mode==='side'){if(!r)out+=label(cn||en,xx,yy+h*.6,left-1);out+=ruling(xx+left,yy,slot-left,s,g);return;}
+            if(mode==='answer'){out+=ruling(xx,yy,slot*.59,s,g)+line('M'+(xx+slot*.63)+','+(yy+g.height)+'h'+slot*.37,color,.2);if(!r)out+=write(en,xx+1,yy,slot*.59-2,ink);return;}
+            out+=ruling(xx,yy,slot,s,g);
+            if(!show)return;
+            if(mode==='translate'){if(!r)out+=label(cn||en,xx+1,y+5,slot-2);return;}
+            if(mode==='dictation'||mode==='correct'){if(cn)out+=label(cn,xx+1,y+h*.6,slot-2);return;}
+            if(mode==='meaning'){out+=write(en,xx+1,y,slot-2,ink)+line('M'+xx+','+(y+h+6)+'h'+slot,color,.15);return;}
+            const copies=Math.round(number(s.mzcs,3,1,40)),dx=slot/copies;
+            for(let j=0;j<copies;j++){
+              if(mode==='letters'&&cols===1&&j)out+=line('M'+(xx+j*dx)+','+y+'v'+g.height,color,.1,'.7 .7');
+              if(mode==='letters'&&cols===1&&j>1&&j!==Math.floor(copies/2))continue;
+              out+=write(en,xx+j*dx+1,y,Math.max(1,dx-2),j||r?pen:ink);
+            }
+            if(!r&&mode==='repeat')out+=label(cn,xx+1,y+h+4,slot-2);
+            if(!r&&mode==='parts'){const parts=p.length>1?p.slice(1):[cn];parts.forEach((v,k)=>{const w=slot/parts.length;out+=label(v,xx+k*w+1,y+h+4,w-2,['#be3825',ink,'#246eba'][k%3]);});}
+          });return out;
+        }});
+      }
+      for(const section of String(s.words||'').split('@@').entries()){
+        if(section[0])blocks.push({break:true});full=false;
+        for(const raw of section[1].split('\n')){
+          const v=raw.trim();if(!v)continue;
+          if(v.startsWith('#')){flush();full=/句子|例句/.test(v);blocks.push({height:7,gap:2,draw:(x,y)=>label(v.slice(1),x,y+5,width,color,4.5)});continue;}
+          if(v.startsWith('□')){flush();blocks.push({height:number(v.slice(1),10),gap:0,draw:()=>''});continue;}
+          const lines=['plain','guide'].includes(mode)?wrap(v,max,g.size,s):[v];
+          for(const word of lines){pending.push(word);if(pending.length===(full?1:cols))flush();}
+        }flush();
+      }
+      return {blocks,geometry:g,blank:()=>createRow([], '',s,g,width),gap};
+    }
+    function splitWord(raw,x,y){
+      let pieces=raw.split('/');if(pieces.length===1)pieces=[...raw];
+      let out='';pieces.forEach((part,i)=>{out+=window.LocalFonts.draw(part,x,y,g.size,i%2?'#1478dc':'#ec325c',s);x+=window.LocalFonts.measure(part,g.size,s);});return out;
+    }
     const sections=String(s.words||'').split('@@');
     for(let section=0;section<sections.length;section++){
       if(section)blocks.push({break:true});
@@ -100,11 +170,11 @@
           }
         }else if(t.id==='danci'){
           const parts=input.split('|');let word=splitDescription(parts[0]),phonetic='',translation=word.cn,example='';
-          if(parts.length>=3){phonetic=parts[1];translation=parts[2];example=parts[3]||'';if(parts[4])example+=parts[4];}
+          if(s.layout==='split')word.en=word.en.replaceAll('/','');if(parts.length>=3){phonetic=parts[1];translation=parts[2];example=parts[3]||'';if(parts[4])example+=parts[4];}
           const leftSpec=String(s.zckd||'350自动-自动').split('-')[0],left=Math.min(width*.6,Math.max(number(leftSpec,350)/10,window.LocalFonts.measure(word.en,g.size,s)+2*g.inset)),space=number(s.ljj,8)*PX,right=Math.max(10,width-left-space);
           const rows=Math.max(1,mh),height=rows*g.rowHeight+(rows-1)*innerGap;
           group.push({height:Math.max(height,g.rowHeight+11),gap,draw(x,y){
-            let out=ruling(x,y,left,s,g,true)+window.LocalFonts.draw(word.en,x+g.inset,y+g.height*2/3+g.offset,g.size,s.ybzc||'#000',s);
+            let out=ruling(x,y,left,s,g,true)+(s.layout==='split'?splitWord(parts[0],x+g.inset,y+g.height*2/3+g.offset):window.LocalFonts.draw(word.en,x+g.inset,y+g.height*2/3+g.offset,g.size,s.ybzc||'#000',s));
             out+=description([phonetic,translation].filter(Boolean).join(' '),x,y+g.rowHeight,left,s,g);
             const tw=window.LocalFonts.measure(word.en,g.size,s),copies=Math.max(0,Math.round(number(s.mzcs,5,0,200))),step=tw+colGap;let ci=0;
             for(let r=0;r<rows;r++){
