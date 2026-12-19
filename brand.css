@@ -1,0 +1,15 @@
+.topnav .copybook-brand {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  color: #301909;
+  height: 24px;
+  white-space: nowrap;
+  font: 700 21px/24px "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: -0.5px;
+}
+.topnav .copybook-brand b {
+  color: #ed6900;
+  margin-right: 1px;
+  font: 700 27px/24px Arial, sans-serif;
+}

@@ -111,7 +111,7 @@
   function overlay(e,s,W,H) {
     let out='',x=num(e.x,10),y=num(e.y,10),w=num(e.w,40,1),h=num(e.h,20,1);
     if(e.type==='image') out=`<image href="${esc(e.data)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" opacity="${num(e.opacity,1,0,1)}"/>`;
-    else if(e.type==='qr')out=qrSvg(e.content||'E字帖',x,y,w);
+    else if(e.type==='qr')out=qrSvg(e.content||'H字帖',x,y,w);
     else if(e.type==='grid'){
       let cols=Math.round(num(e.cols,4,1,50)),rows=Math.round(num(e.rows,2,1,50));
       for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)out+=grid(x+c*w/cols,y+r*h/rows,w/cols,h/rows,e.grid||s.t,s);
