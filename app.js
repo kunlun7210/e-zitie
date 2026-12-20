@@ -13,7 +13,7 @@
   const originalId=template.id;
   const englishTemplate=t=>/^(en|danci)/.test(t.id);
   const englishKeys=new Set(['ybzc','tc','fgxxx','mzcs','mh','kh','gzhjj','zckd','dwxys','fonttype','sysfont','wzsxpy','excolor','jxcolor','xtcx','lspacing','cgjj','mkgz','khgd','smwzwz','smwznoheight','enfstyle','enfweight','gezifill','tcwy','lizifill','ljj','ycybz','hzfsize','n','zin','showyc','kcgsl','yhjgz','zkljj','syxx']);
-  const chineseKeys=new Set(['n','mh','kh','mhlk','ybzc','tc','bsmb','bsqbys','fonttype','sysfont','gzhjj','bstype','bsxs','pytype','pygxs','pygt','bshsl','pylk','pyfontcs','wzsxpy','bsfsize','syxx','hidenr','xsxm','jxsdyz','khgd','tcwy','talign','ljj','wenzipl','qbsl','qbys','sjqbh','mhpb','yhjgz','wzmhjz','szgs','szdx','zktype','myjl','zkbj','dkzj','zhuyinge']);
+  const chineseKeys=new Set(['biaodianfuhao','yiwenwidth','dydzcolor','n','mh','kh','mhlk','ybzc','tc','bsmb','bsqbys','fonttype','sysfont','gzhjj','bstype','bsxs','pytype','pygxs','pygt','bshsl','pylk','pyfontcs','wzsxpy','bsfsize','syxx','hidenr','xsxm','jxsdyz','khgd','tcwy','talign','ljj','wenzipl','qbsl','qbys','sjqbh','mhpb','yhjgz','wzmhjz','szgs','szdx','zktype','myjl','zkbj','dkzj','zhuyinge']);
   for(const key of ['qdsd','bslkys','lizifill','ycybz','yn','hgtype','fzxlx','zin','lspacing','wzsxwz','zkljj','yeshu','pyghideshow','hzfsize','cgtype','cgjj','showyc','mzcgsl','kcgsl','cigezuhe','khfsize','tchwkg','direction','qbmh','dzgezi','fzwzsize','ygzjgc'])chineseKeys.add(key);
   for(const key of ['bushoucolor','xsszbs','bhjtcolor','bhxtype','jtbhcx','szxspp','showdaewm','justifyContent','xsxhx','zczgs','zkxh','gzbsmb','cchqdcolor'])chineseKeys.add(key);
   for(const key of ['tablehead','colorstrokes','zucipinyin','qmkhsl','mzztjy','autoheight','sktfillcolor','fjtype','syzdbh'])chineseKeys.add(key);
@@ -45,6 +45,7 @@
     }
     if(['kpyxz','pyhz','hpcylx','kpyxzzc','pyzdyszlx','szpyzcmx','pywz'].includes(t.id)&&(!d.pytype||d.pytype.trim()===''))d.pytype='first';
     if(englishTemplate(t)){const opts=t.fields.find(f=>f.name==='fonttype')?.options||[];d.fonttype=(opts.find(o=>Object.hasOwn(o,'selected'))||opts[0])?.value||'HengShuiTi1.woff';}
+    if(t.id==='bhlzlzt')d.mh=2;
     if(t.id==='danci'&&d.gsize==='自动')d.gsize='12';
     if(t.id==='wzlz')d.t='shx';
     if(t.id==='csbsqh'){d.gc='#82b1d0';d.tc='#d6a8b5';}
@@ -367,6 +368,7 @@
   function extraDataDialog(){
     const chars=[...new Set(window.ChineseLayout.tokens(state.words).filter(c=>c.length===1&&/[\u2e80-\u9fff]/.test(c)))];
     const fields=[['py','拼音'],['radical','部首'],['structure','结构'],['words','组词'],['sentence','造句'],['note','书写说明']];
+    if(template.id==='ciyusz')fields.push(['translation','译文']);
     showModal('编辑汉字附加数据',`<p class="muted">拼音、部首和结构可由开源字典补充。组词、书写说明可填入你自己的内容，随 .ezt 一起保存。</p><div style="overflow:auto"><table class="extra-table"><thead><tr><th>字</th>${fields.map(x=>`<th>${x[1]}</th>`).join('')}</tr></thead><tbody>${chars.map(c=>{const d=CharacterData.info(c,state);return `<tr><td>${E(c)}</td>${fields.map(([key])=>`<td><input data-char="${E(c)}" data-info="${key}" aria-label="${E(c+key)}" value="${E(state.charData?.[c]?.[key]||(key==='py'?d.pinyin:d[key])||'')}"></td>`).join('')}</tr>`;}).join('')}</tbody></table></div><div class="modal-actions"><button class="primary" id="save-extra-data">保存附加数据</button></div>`);
     $('#save-extra-data').onclick=()=>{checkpoint();state.charData ||= {};for(const el of modal.querySelectorAll('[data-info]')){state.charData[el.dataset.char] ||= {};state.charData[el.dataset.char][el.dataset.info]=el.value;}modal.close();schedule();};
   }
@@ -394,8 +396,8 @@
     $('#xlsx-out').onclick=()=>{
       sync();const book=XLSX.utils.book_new(),rows=state.words.split('\n').map(line=>[line,...line.split('|')]);
       XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'字帖内容');
-      const data=Object.entries(state.charData||{}).map(([c,d])=>[c,d.py,d.radical,d.structure,d.words,d.sentence,d.note]);
-      if(data.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['字','拼音','部首','结构','组词','造句','要点'],...data]),'附加数据');
+      const data=Object.entries(state.charData||{}).map(([c,d])=>[c,d.py,d.radical,d.structure,d.words,d.sentence,d.note,d.translation]);
+      if(data.length)XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['字','拼音','部首','结构','组词','造句','要点','译文'],...data]),'附加数据');
       XLSX.writeFile(book,exportName('xlsx'));
     };
     $('#stamp').onclick=()=>editOverlay({type:'text',content:'每日练习',x:15,y:parseFloat(state.pagesize.split(',')[1])-10,w:55,h:7,size:4,color:'#888888'});

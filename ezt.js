@@ -209,7 +209,7 @@
     "右侧要点"
   ]
 };
-  const keys={'拼音':'py','部首':'radical','结构':'structure','组词':'words','造句':'sentence','书写说明':'note','书写要点':'note','说明':'note','例句':'sentence'};
+  const keys={'译文':'translation','拼音':'py','部首':'radical','结构':'structure','组词':'words','造句':'sentence','书写说明':'note','书写要点':'note','说明':'note','例句':'sentence'};
   const scalar=v=>['string','boolean','number'].includes(typeof v);
   function json(raw){
     if(typeof raw!=='string')return raw;

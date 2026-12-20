@@ -224,7 +224,8 @@
       const leftCells=large?N(s.szgs,2,1,4):0,cell=Math.min(e.size,w/Math.max(3,leftCells+1)),left=leftCells*cell;
       let characterIndex=0;for(const c of characters){
         if(c==='□'){blocks.push({height:N(s.khgd,cell),gap:step,draw:()=>''});continue;}
-        const d=info(c),meta=5.5,py=['pyzdyszlx'].includes(id),rh=cell+(py?cell*.34:0),height=Math.max(large?cell*3:0,meta+rows*rh),index=characterIndex++;
+        const firstPy=id==='bhlzlzt'&&s.pytype==='first',py=id==='pyzdyszlx'||id==='bhlzlzt'&&s.pytype==='every';
+        const d=info(c),meta=5.5,rh=cell+(py?cell*.34:0),height=Math.max(large?cell*3:0,meta+rows*rh+(firstPy?cell*.34:0)),index=characterIndex++;
         blocks.push({height,gap:step,draw(x,y){
           let out='';const right=x+left,available=w-left;
           if(large){
@@ -234,6 +235,7 @@
             if(d.note)out+=text(d.note,x+left+1,y+height-1,2.6,ink);
           }
           const title=[d.py||d.pinyin||pinyin(c),`${cache.get(c)?.strokes.length||d.strokes||'—'}画`];
+          if(id==='bhlzlzt'&&s.pytype!==undefined&&s.pytype!=='single')title.shift();
           if(!large)title.unshift(c);
           if(s.xsxm?.includes('bs')&&d.radical)title.push(d.radical);if(s.xsxm?.includes('jg')&&d.structure)title.push(d.structure);
           out+=text(title.join('  '),right+1,y+3.7,3,ink);
@@ -247,7 +249,7 @@
             if(s.interval==='alternate'&&i%2)kind='i';
             if(i>=columns-N(s.mhlk))kind='i';
             if(s.cellPattern)kind=s.cellPattern[i%s.cellPattern.length]||kind;
-            out+=drawCell(c,right+i*cell,y+meta+r*rh,cell,kind,py);
+            out+=drawCell(c,right+i*cell,y+meta+r*rh+(firstPy&&r?cell*.34:0),cell,kind,py||firstPy&&r===0);
           }
           if(id==='bhlzydewm')out+=qrSvg((s.qrTemplate||'#字#').replaceAll('#字#',c),x+left-10,y+height-10,10);
           if(id==='sxydszt'&&!d.note)out+=text('书写要点：________________',right+1,y+height-1,2.7,ink);
@@ -347,13 +349,18 @@
           else out+=grid(x+i*base,y+pyh,base,base,s.t,s);
           if(s.pygxs)out+=text(pinyin(letters[i]),x+(i+.5)*base,y+pyh*.8,pyh*.6,ink,'middle','LocalPinyin');
         }}else if(type==='py'||type==='pygrid'){out+=text(pinyin(value),x+width/2,y+height*.65,fs*.6,ink,'middle','LocalPinyin');if(type==='pygrid')out+=grid(x,y,width,height*.8,'pinyin',s);}
-        else{out+=text(value,x,y+height*.72,fs,ink,'start',s.sysfont||'LocalKai');if(type==='textpy')out+=text(pinyin(value),x+width/2,y+fs*.4,fs*.4,ink,'middle','LocalPinyin');if(type==='dot')out+=`<circle cx="${x+width/2}" cy="${y+height*.9}" r=".6" fill="${ink}"/>`;}
+        else if(type==='dot'){
+          const chars=[...value],advance=width/chars.length;
+          chars.forEach((c,i)=>{
+            const reading=info(c).py??info(c).pinyin??'',multi=/[,，、]/.test(reading)&&reading.trim();
+            const tint=multi&&/^#[0-9a-f]{6}$/i.test(s.dydzcolor)?s.dydzcolor:ink;
+            const center=x+(i+.5)*advance;
+            out+=text(c,center,y+height*.72,fs,tint,'middle',s.sysfont||'LocalKai');
+            out+=`<circle cx="${center}" cy="${y+height*.9}" r=".6" fill="${window.Worksheet.esc(tint)}"/>`;
+          });
+        }else{out+=text(value,x,y+height*.72,fs,ink,'start',s.sysfont||'LocalKai');if(type==='textpy')out+=text(pinyin(value),x+width/2,y+fs*.4,fs*.4,ink,'middle','LocalPinyin');}
         x+=width;
       }return out;}});
-    }else if(id==='kpyxz'){
-      if(s.showdaewm)blocks.push({height:16,gap:2,draw(x,y){return qrSvg(String(s.words),x,y,16)+text('字词答案',x+18,y+9,3,ink);}});
-      const cols=Math.round(N(s.n,12,1,50)),size=w/cols,h=size*1.34;
-      for(let k=0;k<characters.length;k+=cols){const group=characters.slice(k,k+cols);blocks.push({height:h,gap:step,draw(x,y){let out='';for(let i=0;i<cols;i++)out+=drawCell(group[i],x+i*size,y,size,(id==='kpyxz'||s.hidenr==='wz')?'i':'j',true);return out;}});}
     }else return null;
     if(s.dzgezi?.trim()&&blocks.length){
       const [label,rawCols,rawRows]=String(s.dzgezi).split('-'),nc=N(rawCols,2,1,30),nr=N(rawRows,1,1,20),h=nr*base;

@@ -261,14 +261,30 @@
       logical.push(out); pageNo++;
     }
     function ensure(h){if(y+h>contentBottom+.001&&y>startY+.001){finish();begin();} }
+    function articleCells(line){
+      const chars=[...line],cells=[],merge=String(s.biaodianfuhao||0)==='0';
+      const end=/[：，。；、！？》】）’”]/,open=/[“‘（《【]/;
+      for(let i=0;i<chars.length;i++){
+        let c=chars[i],next=chars[i+1];
+        const last=(cells.length+1)%n===0;
+        const pair=next&&(/^[\x00-\x7f]{2}$/.test(c+next)||/[：，。；、！？》】（）‘’“”]/.test(c)&&/[“”‘’，。、：；【】（）《》！？]/.test(next));
+        if(next&&((last&&end.test(next))||(merge&&pair&&!(last&&open.test(next))))){
+          c+=chars[++i];
+          if(last&&/[》】）’”]/.test(chars[i+1]))c+=chars[++i];
+        }
+        cells.push(c);
+      }
+      return cells;
+    }
     function row(cells,opt={}){
       const hh=opt.h||size,pyh=opt.py?num(String(s.gsize).split('-')[1],size*.34,1,100):0;
       ensure(hh+pyh);
       for(let i=0;i<n;i++){
         const cell=cells[s.direction==='1'?n-1-i:i]||{},x=gridLeft+i*(size+colGap);
         const comb=s.combo?.[i%s.combo.length],stype=comb?.grid||s.t||'tzg';
-        const hideChar=['wz','pywz'].includes(s.hidenr)||s.hidenr==='wzsj'&&(i+cell.char?.charCodeAt(0))%3===0||s.charData?.[cell.char]?.hideChar;
-        const hidePy=['py','pywz'].includes(s.hidenr)||s.hidenr==='pysj'&&(i+cell.char?.charCodeAt(0))%3===0||s.charData?.[cell.char]?.hidePy;
+        const hidePair=s.hidenr==='pywzsj'&&(i+cell.char?.charCodeAt(0))%3===0;
+        const hideChar=hidePair||['wz','pywz'].includes(s.hidenr)||s.hidenr==='wzsj'&&(i+cell.char?.charCodeAt(0))%3===0||s.charData?.[cell.char]?.hideChar;
+        const hidePy=hidePair||['py','pywz'].includes(s.hidenr)||s.hidenr==='pysj'&&(i+cell.char?.charCodeAt(0))%3===0||s.charData?.[cell.char]?.hidePy;
         if(pyh){
           if(s.pyghideshow!==false&&(s.pygt===undefined||s.pygt?.includes('pyg')))out+=grid(x,y,size,pyh,'pinyin',s);
           else if(s.pygt==='xhx')out+=path(`M${x},${y+pyh}h${size}`,s.gc,.15);
@@ -290,7 +306,7 @@
     if(!plan)begin();
     const words=String(s.words||'');
     const isEnglish=/^(en|danci)/.test(id),isMath=['sjstklxt','sxlstklxt','ssjslxt','csfjsf'].includes(id);
-    const isArticle=['wenzlx','wzlz','ybsf','wenzhxg','spwzzt','sptzgzt','pywz'].includes(id);
+    const isArticle=['kpyxz','wenzlx','wzlz','ybsf','wenzhxg','spwzzt','sptzgzt','pywz'].includes(id);
     const isStroke=['bishumlianxi','bushoulianxi','hskbishun'].includes(id)||['gezi','nogezi','only'].includes(s.bstype);
     const isLesson=['zdyszlx','pyzdyszlx','jdszt','diyszmb','sxydszt','ppbsszt','diyszt','szpyzcmx','szcylx','kkt','bhlzydewm'].includes(id);
     if(plan){
@@ -412,11 +428,29 @@
         }
       }else{
         const sections=words.split('@@');
+        if(id==='kpyxz'&&s.showdaewm){ensure(18);out+=qrSvg(words,m[3],y,16)+text('字词答案',m[3]+18,y+9,3,sample);y+=18;}
         for(let p=0;p<sections.length;p++){
           if(p){finish();begin();}
           for(const line of sections[p].split('\n')){
-            let chars=[...line];if(!chars.length){blankRows(1);continue;}
-            while(chars.length){const a=chars.splice(0,n);row(a.map(c=>({char:c,color:s.ycybz?sample:trace})),{py:pinyin||id==='pywz'});if(id==='pywz'&&s.xsxhx)out+=path(`M${m[3]},${y}h${a.length*size}`,gc,.2);if(['wenzlx'].includes(id))for(let r=0;r<mh;r++)row(a.map(c=>({char:c,color:trace})),{py:s.pytype==='every'});blankRows(kh);y+=gap;}
+            const lesson=['wenzlx','kpyxz'].includes(id);
+            const chars=lesson?articleCells(line):[...line];
+            if(!chars.length){blankRows(1);continue;}
+            for(let start=0;start<chars.length;start+=n){
+              const a=chars.slice(start,start+n);
+              if(lesson){
+                const sampleRows=Number(!!s.ycybz),count=sampleRows+mh+kh||1;
+                for(let r=0;r<count;r++){
+                  const py=id==='kpyxz'&&(r===0||['mh','every'].includes(s.pytype));
+                  const blank=r>=sampleRows+mh&&kh>0;
+                  row(blank?[]:a.map(c=>({char:c,color:r<sampleRows?sample:trace,py:/[\u3400-\u9fff]/.test(c)?pinyinFor([...c][0]):' '})),{py});
+                }
+              }else{
+                row(a.map(c=>({char:c,color:s.ycybz?sample:trace})),{py:pinyin||id==='pywz'});
+                if(id==='pywz'&&s.xsxhx)out+=path(`M${m[3]},${y}h${a.length*size}`,gc,.2);
+                blankRows(kh);
+              }
+              y+=gap;
+            }
           }
         }
       }
@@ -431,6 +465,16 @@
           const c=groupedWords?[...unit][0]:unit;
           const strokes=cache.get(c)?.strokes.length||0;
           const unitChars=[...unit];
+          if(id==='ciyusz'){
+            const translation=unitChars.map(c=>s.charData?.[c]?.translation||'').join('');
+            if(translation){
+              const fs=4.2,span=unitChars.length*size;
+              const full=s.yiwenwidth==='zh'||[...translation].length*fs>span;
+              ensure(6+size);
+              out+=text(translation,gridLeft+(full?0:span/2),y+4.5,Math.min(fs,bw/[...translation].length),sample,full?'start':'middle');
+              y+=6;
+            }
+          }
           const makeCells=(r)=>Array.from({length:n},(_,i)=>{
             const wordLimit=groupedWords&&s.mzcgsl!==undefined?unitChars.length*(num(s.mzcgsl,1,0,100)+(s.showyc===false?0:1)):Infinity;
             const isBlank=i>=n-num(s.mhlk,0)||s.interval==='alternate'&&i%2===1||i>=wordLimit;
