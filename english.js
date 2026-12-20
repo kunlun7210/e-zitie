@@ -9,11 +9,6 @@
     const height=number(s.gsize,12,3,100),[outer,inner]=String(s.xtcx||'2-0.5').split('-').map(x=>number(x,.5,0,20)*PX);
     const offset=String(s.wzsxpy||'0').replace('，',',').split(',');
     const inset=number(offset[1],10,0,100)*PX;
-    if(s.measuredEnglish){
-      const rowHeight=(Math.round(height/PX)+2*outer/PX)*PX;
-      const fitted=(s.fonttype==='xuminH.woff'?Math.max(1,Math.floor(height/PX/3))*2.4:Math.round(height/PX)/3*(window.LocalFonts.entries.find(x=>x[0]===s.fonttype)?.[2]||2.2))*PX*number(s.fsize,100)/100;
-      return {height:rowHeight,rowHeight,outer,inner:inner??PX,size:fitted,inset,offset:number(offset[0],0,-100,100)*PX};
-    }
     const pixels=Math.round((parseFloat(s.gsize)<3?12:height)/PX),rowHeight=(pixels+2*outer/PX)*PX;
     const factor=window.LocalFonts.entries.find(x=>x[0]===s.fonttype)?.[2]||2.8;
     const fitted=Math.round(pixels/3*factor*100)/100*PX*number(s.fsize,100)/100;
@@ -76,12 +71,14 @@
   // Measured in the rendered editor at 96 CSS pixels per inch.
   function styledRows(s,t,width,g,spaceY,env){
     const {layout:mode,styleId:id}=s,F=window.LocalFonts,blocks=[],ink=s.ybzc,pen=s.tc;
-    const gap=number(s.gzhjj,0,0,1000)/10,within=number(String(s.gzhjj).split('-')[1],0)/10;
+    // The reference lays out tenths of a CSS pixel on a 1/64 px grid.
+    const tenth=v=>Math.floor(Math.round(number(v,0,0,1000)/PX)*6.4)/64*PX;
+    const gap=tenth(s.gzhjj),within=tenth(String(s.gzhjj).split('-')[1]);
     const h=g.rowHeight,fs=number(s.hzfsize,18,6,80)*PX,desc=fs+4*PX;
     const cols=number(s.yhjgz,1,1,30)|0,space=number(s.zkljj,20,0,500)/10;
     const slot=(width-space*(cols-1))/cols,indent=g.inset;
     const copies=number(s.mzcs,3,0,200)|0,traceRows=number(s.mh,1,0,30)|0,empty=number(s.kh,0,0,20)|0;
-    const colGap=number(s.cgjj,10,0,100),P=(v)=>v*PX;
+    const colGap=Math.round(number(s.cgjj,10,0,100)/PX)*PX,P=(v)=>v*PX;
     const label=(v,x,y,w,size=fs,color='#111',center=false,font='LocalKai,serif')=>{
       if(!v||w<=0)return '';
       const units=Array.from(v).reduce((sum,c)=>sum+(/[^\x00-\xff]/.test(c)?1:.57),0);
@@ -109,7 +106,8 @@
     if(width<6||spaceY<h||slot<4)throw Error('当前边距或列距过大，请减小边距、列数或格子大小。');
     function sectionTitle(v){
       const m=v.slice(1).match(/^(\d+(?:\.\d+)?)[,，]?(.*)$/),str=m?m[2]:v.slice(1);
-      const height=number(m?.[1],number(s.khgd,10),1,1000)+(v.startsWith('#')&&mode==='phrases'?2:0);
+      const titleMm=number(m?.[1],number(s.khgd,10),1,1000);
+      const height=P(Math.round(titleMm/PX))+(v.startsWith('#')&&mode==='phrases'?P(6.8):0);
       const blue=mode==='phrases',size=Math.min(height,P(blue?18:id==='59975'?28:22));
       blocks.push(row(height,(x,y)=>{
         if(!blue&&/^[ -~]+$/.test(str)){
@@ -125,12 +123,14 @@
       const word=parts.join(''),wordW=measure(word),translation=meaning||first.cn||(!phonetic.startsWith('/')?phonetic:'');
       const sound=meaning||phonetic.startsWith('/')?phonetic:'';
       const [spec,pitch]=String(s.zckd).split('-'),pad=P(6),between=P(number(s.ljj,8,0,100));
-      const left=Math.min(width*.6,Math.max(number(spec,350)/10,spec.includes('自动')?wordW+2*pad:0)),right=width-left-between;
+      const box=Math.min(width*.6,P(Math.max(Math.round(number(spec,350)/10/PX),spec.includes('自动')?Math.ceil(wordW/PX+12):0)));
+      const left=Math.max(P(1),box-P(1)),right=P(Math.round(width/PX)-box/PX-between/PX);
       if(right<2*pad)throw Error('练习区过窄，请调整字词宽度或列间距');
       const single=!empty&&traceRows<=1,lines=Math.max(1,traceRows+empty),rh=lines*h+(lines-1)*within;
       const height=Math.max(rh,h+(single?(s.smwznoheight?0:desc):desc+P(22)));
       const group=[row(height,(x,y)=>{
-        const rx=x+left+between;
+        const rx=x+box+between-(single?P(.5):0);
+        x+=single?P(.5):P(1.5);
         let out=ruling(x,y,left,s,g,true);
         if(!single)out+=line('M'+x+','+y+'h'+left+'v'+height+'h-'+left+'Z',s.gc,g.outer||.18);
         if(parts.length>1){
@@ -147,8 +147,8 @@
           out+=label(translation,x+1,y+h+remaining*.85,left-2,fs,'#111',true);
         }
         const step=Math.max(wordW+colGap,number(pitch,0)/10,.2);
-        let printed=0;
         for(let r=0;r<lines;r++){
+          let printed=0;
           const yy=y+r*(h+within);out+=ruling(rx,yy,right,s,g);
           if(r>=traceRows||!word)continue;
           for(let delta=pad;printed<copies&&(delta===pad||delta+wordW<=right-pad+.01);delta+=step,printed++){
@@ -256,7 +256,10 @@
             if(en)out+=write(en,xx+pad,yy,cell-pad*2);
             if(answer){
               const len=Math.min(j<count-1?space-6:number(String(s.ppd).split('-')[1],48)-5,cell*.65);
-              if(len>0)out+=line('M'+(xx+3+cell)+','+(yy+h)+'h'+len,s.gc,.18);
+              if(len>0){
+                const start=xx+cell+P(8)-(j?P(1):0);
+                out+='<g data-part="answer-line">'+line('M'+start+','+(yy+h-P(.45))+'h'+Math.min(len,P(119)),s.gc,P(1))+'</g>';
+              }
             }else if(cn)out+=label(cn,xx+pad,(s.smwzwz==='sf'?yy-(offset||desc):yy+h)+fs,cell-pad*2);
           }
         }
@@ -272,7 +275,7 @@
       if(maxH<2*h+16)throw Error('听写纸高度不足，请降低格子大小或改为纵向。');
       const firstArea=Math.min(spaceY,maxH*.49);
       const rows=Math.max(1,Math.floor((firstArea+gap)/pitch));
-      const origin=Math.min(maxH-h,Math.max(firstArea+4,Math.min(maxH*.54,right?P(472):P(406))));
+      const origin=Math.min(maxH-h,Math.max(firstArea+4,Math.min(maxH*.54,right?P(472.44):P(406.3))));
       const sentenceRows=Math.max(1,Math.floor((Math.min(maxH-origin,right?P(430):P(360))+gap)/pitch));
       const capacity=rows*cols;
       for(let page=0;page<Math.max(1,Math.ceil(words.length/capacity),Math.ceil(sentences.length/sentenceRows));page++){

@@ -212,7 +212,7 @@
         const center=(shared?W:cw)/2;
         const baseline=shared?rowY*px:y+(({59975:8,3871:8.5,27483:8.5,18320:9})[style]||9.9);
         out+=text(ttl,center,baseline,fs,tint,'middle','Arial,PingFang SC,Microsoft YaHei,sans-serif','data-part="titlestr"');
-        if(!shared)y+=(({3871:40,27483:40,50051:56,50193:56,59975:51,18320:42})[style]||60)*px;
+        if(!shared)y+=(({3871:40,27483:40,50051:55,50193:55,59975:51,18320:42})[style]||60)*px;
       }
       if(header){
         const hy=shared?(({10577:109,10578:128,17485:121,23542:127,32950:116,25295:103,25297:105})[style]||105)*px:y+(article?11:7.9);
