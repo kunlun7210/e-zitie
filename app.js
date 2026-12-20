@@ -45,6 +45,7 @@
     }
     if(['kpyxz','pyhz','hpcylx','kpyxzzc','pyzdyszlx','szpyzcmx','pywz'].includes(t.id)&&(!d.pytype||d.pytype.trim()===''))d.pytype='first';
     if(englishTemplate(t)){const opts=t.fields.find(f=>f.name==='fonttype')?.options||[];d.fonttype=(opts.find(o=>Object.hasOwn(o,'selected'))||opts[0])?.value||'HengShuiTi1.woff';}
+    if(t.id==='danci'&&d.gsize==='自动')d.gsize='12';
     if(t.id==='wzlz')d.t='shx';
     if(t.id==='csbsqh'){d.gc='#82b1d0';d.tc='#d6a8b5';}
     d.words=defaultWords(t);if(preset&&t.id===template.id)Object.assign(d,StylePresets.settings(preset));return d;
@@ -214,7 +215,7 @@
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米；一个数字代表四边相同。'})+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>'+field('yeshu','空纸页数',{type:'number',min:1,max:100});
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米。'})+field('papercx','纸张出血',{help:'四边扩展尺寸，毫米；例如3或3-3-3-0。'})+field('yzyns','横向内缩',{type:'number',min:0,max:50,step:'any'})+field('yzynszx','纵向内缩',{type:'number',min:0,max:50})+field('secondfont','次字体',{class:'wide'})+field('toolbc','显示标尺',{type:'checkbox'})+(template.id==='kong'?field('yeshu','生成页数',{type:'number',min:1,max:100}):'')+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>';
     const splitControl=form.elements.namedItem('yzy');splitControl.insertAdjacentHTML('beforeend','<option value="1,3">横1竖3</option><option value="3,2">横3竖2</option>');splitControl.value=state.yzy;
-    $('#grid-tools').innerHTML=`<b>格子</b>${field('gc','',{type:'color'})}${field('t','',{options:grids})}${field('gsize','大小',{help:'单位毫米，输入“自动”按每行格数计算。'})}${field('gzyj','圆角',{type:'number',min:0,max:50})}${field('bjtmd','透明度',{type:'number',min:0,max:100.9,step:'0.1'})}${field('fsize','字号',{type:'number',min:30,max:180})}<button type="button" id="combo" class="teal">组合格</button>`;
+    $('#grid-tools').innerHTML=`<b>格子</b>${field('gc','',{type:'color'})}${field('t','',{options:grids})}${field('gsize','大小',{help:'单位毫米，输入“自动”按每行格数计算。英文 12|3,2|r0,3 依次指定格高、内线与外线虚线。中文 15|0.6|r3 指定格高、辅助线粗细和圆点间隔。'})}${field('gzyj','圆角',{type:'number',min:0,max:50})}${field('bjtmd','透明度',{type:'number',min:0,max:100.9,step:'0.1'})}${field('fsize','字号',{type:'number',min:30,max:180})}<button type="button" id="combo" class="teal">组合格</button>`;
     $('#main-controls').innerHTML=[
       field('n','每行格数',{type:'number',min:1,max:50}),field('mh','描字行数',{type:'number',min:0,max:30}),field('kh','空行数量',{type:'number',min:0,max:30}),
       field('interval','间隔描字',{options:[['all','连续描写'],['alternate','间隔留空']]}),field('tc','描字颜色',{type:'color'}),field('gzhjj','行间距',{help:'10代表1毫米；自动按1毫米间隔。'}),
@@ -306,7 +307,7 @@
     try{
       state=normalize(state);await registerFont();const r=await Worksheet.render(state,template);if(v!==version)return;
       result=r;page=Math.min(page,r.sheets.length-1);drawPreview();
-      $('#render-note').textContent=`${r.width} × ${r.height} mm · ${r.sheets.length} 张纸 · 矢量预览${r.missing.length?' · '+r.missing.join('')+' 缺少笔顺，已用字体显示':''}`;
+      $('#render-note').textContent=`${r.width} × ${r.height} mm · ${r.sheets.length} 张纸 · 矢量预览${r.missing.length?' · '+r.missing.join('')+' 缺少笔顺，已用字体显示':''}`+(state.importNote?' · '+state.importNote:'');
       if(persist&&!auditMode){const draft={template:template.id,state:{...state}};store('ezt-draft',draft);}
       document.documentElement.dataset.ready='true';
       return r;
@@ -381,6 +382,15 @@
   function extraTools(){
     const bar=$('#extra-tools');
     bar.innerHTML='<button type="button" id="xlsx-out">导出 Excel</button><button type="button" id="mix">混合打印</button><button type="button" id="font-out">导出自备字体</button><button type="button" id="stamp">页脚标识</button>'+(!englishTemplate(template)?'<button type="button" id="animate">笔顺动画 / GIF</button>':'');
+    bar.insertAdjacentHTML('beforeend','<button type="button" id="compatible-out">导出兼容 .ezt</button>');
+    $('#compatible-out').onclick=()=>{
+      sync();
+      showModal('导出兼容文件','<p>保留基础模板、文字、常用参数与可匹配的汉字附加数据。组合版式、图片、自备字体及独立题区无法完整导出。完整备份请用「保存」。</p><div class="modal-actions"><button class="primary" id="confirm-export">导出兼容 .ezt</button></div>');
+      $('#confirm-export').onclick=()=>{
+        download(new Blob([EztFiles.encode(template,state)],{type:'application/octet-stream'}),'兼容-'+exportName('ezt'));
+        modal.close();
+      };
+    };
     $('#xlsx-out').onclick=()=>{
       sync();const book=XLSX.utils.book_new(),rows=state.words.split('\n').map(line=>[line,...line.split('|')]);
       XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'字帖内容');
@@ -444,7 +454,7 @@
         showModal('导入表格内容',`<p>${E(f.name)} · ${rows.length} 行，选择要导入的列（从 1 开始）。</p><label>列号 <input id="import-column" type="number" min="1" value="1" style="width:80px"></label><label> <input id="skip-heading" type="checkbox"> 跳过首行</label>${merge?'<p><label><input id="import-many" type="checkbox"> 从所选列开始合并后续各列，用 | 分隔</label></p>':''}<pre style="max-height:200px;overflow:auto;white-space:pre-wrap">${E(rows.slice(0,8).map(r=>r.join(' | ')).join('\n'))}</pre><div class="modal-actions"><button class="primary" id="apply-import">导入内容</button></div>`);
         $('#apply-import').onclick=()=>{const c=Math.round(N($('#import-column').value,1,1))-1;checkpoint();state.words=rows.slice($('#skip-heading').checked?1:0).map(r=>$('#import-many')?.checked?r.slice(c).join('|').replace(/\|+$/,''):r[c]??'').join('\n');$('#words').value=state.words;modal.close();refreshCount();schedule();};
       }else if(/\.txt$/i.test(f.name)){checkpoint();state.words=await f.text();$('#words').value=state.words;refreshCount();schedule();}
-      else loadDocument(JSON.parse(await f.text()));
+      else loadDocument(await EztFiles.read(f));
     }catch(err){toast('打开失败：'+err.message);}
   };
   async function embedFonts(svg){
@@ -510,7 +520,7 @@
   });
   $('#preview').addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.x)*drag.ratio,dy=(e.clientY-drag.y)*drag.ratio;drag.item.x=Math.round((drag.ox+dx)*10)/10;drag.item.y=Math.round((drag.oy+dy)*10)/10;drag.g.setAttribute('transform',`translate(${dx},${dy})`);});
   $('#preview').addEventListener('pointerup',()=>{if(drag){drag=null;schedule();}});
-  $('#words').addEventListener('dragover',e=>e.preventDefault());$('#words').addEventListener('drop',async e=>{if(e.dataTransfer.files.length){e.preventDefault();try{loadDocument(JSON.parse(await e.dataTransfer.files[0].text()));}catch{toast('拖入 .ezt 本地字帖文件可恢复排版');}}});
+  $('#words').addEventListener('dragover',e=>e.preventDefault());$('#words').addEventListener('drop',async e=>{if(e.dataTransfer.files.length){e.preventDefault();try{loadDocument(await EztFiles.read(e.dataTransfer.files[0]));}catch(err){toast('打开失败：'+err.message);}}});
   paintUI();await renderNow(false);if(location.hash==='#library')showLibrary();
   window.LocalApp={get state(){return state;},get result(){return result;},get template(){return template;},defaults,render:renderNow,loadDocument,saveFile,capabilities:{english:[...englishKeys],chinese:[...chineseKeys]}};
   if(auditMode)window.LocalApp.testApply=async patch=>{state=normalize({...state,...patch});paintUI();return renderNow(false);};

@@ -8,30 +8,42 @@
   function geometry(s){
     const height=number(s.gsize,12,3,100),[outer,inner]=String(s.xtcx||'2-0.5').split('-').map(x=>number(x,.5,0,20)*PX);
     const offset=String(s.wzsxpy||'0').replace('，',',').split(',');
-    const size=window.LocalFonts.size(s,height),inset=number(offset[1],10,0,100)*PX;
+    const inset=number(offset[1],10,0,100)*PX;
     if(s.measuredEnglish){
       const rowHeight=(Math.round(height/PX)+2*outer/PX)*PX;
       const fitted=(s.fonttype==='xuminH.woff'?Math.max(1,Math.floor(height/PX/3))*2.4:Math.round(height/PX)/3*(window.LocalFonts.entries.find(x=>x[0]===s.fonttype)?.[2]||2.2))*PX*number(s.fsize,100)/100;
       return {height:rowHeight,rowHeight,outer,inner:inner??PX,size:fitted,inset,offset:number(offset[0],0,-100,100)*PX};
     }
-    return {height,outer:outer??2*PX,inner:inner??PX,size,inset,offset:number(offset[0],0,-100,100)*PX,rowHeight:height+2*(outer??2*PX)};
+    const pixels=Math.round((parseFloat(s.gsize)<3?12:height)/PX),rowHeight=(pixels+2*outer/PX)*PX;
+    const factor=window.LocalFonts.entries.find(x=>x[0]===s.fonttype)?.[2]||2.8;
+    const fitted=Math.round(pixels/3*factor*100)/100*PX*number(s.fsize,100)/100;
+    return {height:rowHeight,rowHeight,outer,inner:inner||PX,size:fitted,inset,offset:number(offset[0],0,-100,100)*PX};
+  }
+  function dashLengths(value){
+    const parts=(value||'').trim().split(/[ ,]+/);
+    return parts.length<=8&&parts.every(n=>/^(?:\d+\.?\d*|\.\d+)$/.test(n))?parts.map(n=>number(n,0,0,500)*PX).join(' '):'';
   }
   function ruling(x,y,w,s,g,highlight=false){
     const opacity=number(s.bjtmd,100,0,100)/100,fill=highlight&&s.lizifill?s.lizifill:s.gezifill||'white';
     let out=`<g class="english-ruling" data-height="${g.height}" data-style="${esc(s.fgxxx)}"><rect x="${x}" y="${y}" width="${w}" height="${g.rowHeight}" fill="${esc(fill)}" fill-opacity="${opacity}"/>`;
     const color=s.gc||'#13b061',baseline=s.jxcolor||'#ff3d00',second=s.excolor||color;
-    out+=line(`M${x},${y+g.outer/2}h${w} M${x},${y+g.height-g.outer/2}h${w}`,color,g.outer);
+    const [,inside,edge='']=String(s.gsize).replaceAll('，',',').split('|');
+    const third=Math.round(g.height/PX/3*100)/100*PX;
+    out+=line(`M${x},${y+g.outer/2}h${w} M${x},${y+g.height-g.outer/2}h${w}`,color,g.outer,dashLengths(edge.replace(/^r/,'')),edge.startsWith('r'));
     const type=s.fgxxx||'solid';
     if(type!=='0'){
-      const upperDash=['on','dashed','dashedsolid'].includes(type)?`${3*PX} ${2*PX}`:['dotted','dottedsolid'].includes(type)?`0 ${2*PX}`:'';
+      const normalDash=['on','dashed','dashedsolid'].includes(type)?`${3*PX} ${2*PX}`:['dotted','dottedsolid'].includes(type)?`0 ${2*PX}`:'';
+      const upperDash=normalDash&&(dashLengths(inside)||normalDash);
       const lowerDash=['on','dashed','dotted'].includes(type)?upperDash:'';
-      out+=line(`M${x},${y+g.height/3}h${w}`,second,g.inner,upperDash,type.startsWith('dotted'));
-      out+=line(`M${x},${y+g.height*2/3}h${w}`,baseline,g.inner,lowerDash,type.startsWith('dotted'));
+      out+=line(`M${x},${y+third}h${w}`,second,g.inner,upperDash,type.startsWith('dotted'));
+      out+=line(`M${x},${y+third*2}h${w}`,baseline,g.inner,lowerDash,type.startsWith('dotted'));
     }
     if(s.dwxys){
       const [c,angle,dash,thickness,space]=String(s.dwxys).split(',');
       const step=number(space,number(s.zckd,100)/10,1,500),delta=g.rowHeight/2*Math.sin(number(angle,0,-75,75)*Math.PI/180);
-      for(let xx=step;xx<w;xx+=step)out+=line(`M${x+xx+delta},${y}L${x+xx-delta},${y+g.rowHeight}`,c||'#bbb',number(thickness,.5,.1,10)*PX,number(dash,2,0,50)?String(number(dash,2)*PX):'');
+      const white=c==='#ffffff',pad=white?-PX:g.outer,pattern=white?0:number(dash,2,0,50);
+      const round=v=>Math.round(v/PX*10)/10*PX;
+      for(let xx=step+PX;xx<=w-10*PX;xx+=step)out+=line(`M${x+round(xx+delta)},${y+pad}L${x+round(xx-delta)},${y+g.rowHeight-pad}`,c||'#bbb',number(thickness,.5,.1,10)*PX,pattern?String(pattern*PX):'');
     }
     return out+'</g>';
   }
@@ -312,19 +324,22 @@
 
   async function build(s,t,width,spaceY=260,env={}){
     await window.LocalFonts.prepare(s);
-    const g=geometry(s),blocks=[],outerGap=String(s.gzhjj||'88').split('-'),gap=number(outerGap[0],88,0,3000)/10,innerGap=number(outerGap[1],0,0,3000)/10;
+    const g=geometry(s),blocks=[],outerGap=String(s.gzhjj||'88').split('-'),gap=Math.round(number(outerGap[0],88,0,3000)/PX)/10*PX,innerGap=Math.round(number(outerGap[1],0,0,3000)/PX)/10*PX;
     if(s.measuredEnglish)return styledRows(s,t,width,g,spaceY,env);
-    const colGap=number(s.cgjj,10,0,200),max=width-2*g.inset,fixed=number(s.zckd,0,0,10000)/10;
+    const colGap=Math.round(number(s.cgjj,10,0,200)/PX)*PX;
+    const fixed=number(s.zckd)>0?Math.round(number(s.zckd)/PX)/10*PX+PX:0;
+    if(fixed&&s.dwxys&&t.id==='endclj')g.inset=0;
+    const max=width-2*g.inset;
     const mode=String(s.mkgz||'l-l').split('-'),mh=Math.round(number(s.mh,1,0,100)),empty=Math.round(number(s.kh,0,0,100));
     const push=(row,group,gapValue=gap)=>{row.gap=gapValue;group.push(row);};
     function repetition(en,cn,count,pattern,maxRows,group,highlight=false){
-      const measured=window.LocalFonts.measure(en,g.size,s),slot=Math.max(measured,fixed),available=Math.max(1,max);
+      const measured=window.LocalFonts.measure(en,g.size,s),step=Math.max(measured+colGap,fixed);
       let current=[],x=g.inset,rowNo=0;
       const flush=()=>{if(current.length||!rowNo){push(createRow(current,cn,s,g,width,{highlight}),group,innerGap||gap);cn='';rowNo++;current=[];x=g.inset;}};
       for(let i=0;i<count;i++){
         if(current.length&&x+measured>width-g.inset+.01){flush();if(rowNo>=maxRows)break;}
-        const kind=pattern[i]||(i===0?'l':'j'),center=s.dwxys&&fixed?Math.max(0,(slot-measured)/2):0;
-        current.push({en,x:x+center,kind});x+=slot+colGap;
+        const kind=pattern[i]||(i===0&&t.id!=='endclj'?'l':'j'),center=s.dwxys&&fixed>measured+colGap?(fixed-measured)/2:0;
+        current.push({en,x:x+center,kind});x+=step;
       }
       if(current.length||!count)flush();
     }
@@ -425,30 +440,63 @@
             for(let r=0;r<total;r++)push(createRow([{en:lines[i],x:g.inset,kind:r===0&&sample?'l':'j'}],i===0&&r===0?part.cn:'',s,g,width),group);
           }
         }else if(t.id==='danci'){
-          const parts=input.split('|');let word=splitDescription(parts[0]),phonetic='',translation=word.cn,example='';
-          if(s.layout==='split')word.en=word.en.replaceAll('/','');if(parts.length>=3){phonetic=parts[1];translation=parts[2];example=parts[3]||'';if(parts[4])example+=parts[4];}
-          const leftSpec=String(s.zckd||'350自动-自动').split('-')[0],left=Math.min(width*.6,Math.max(number(leftSpec,350)/10,window.LocalFonts.measure(word.en,g.size,s)+2*g.inset)),space=number(s.ljj,8)*PX,right=Math.max(10,width-left-space);
-          const rows=Math.max(1,mh),height=rows*g.rowHeight+(rows-1)*innerGap;
-          group.push({height:Math.max(height,g.rowHeight+11),gap,draw(x,y){
-            let out=ruling(x,y,left,s,g,true)+(s.layout==='split'?splitWord(parts[0],x+g.inset,y+g.height*2/3+g.offset):window.LocalFonts.draw(word.en,x+g.inset,y+g.height*2/3+g.offset,g.size,s.ybzc||'#000',s));
-            out+=description([phonetic,translation].filter(Boolean).join(' '),x,y+g.rowHeight,left,s,g);
-            const tw=window.LocalFonts.measure(word.en,g.size,s),copies=Math.max(0,Math.round(number(s.mzcs,5,0,200))),step=tw+colGap;let ci=0;
-            for(let r=0;r<rows;r++){
-              const yy=y+r*(g.rowHeight+innerGap);out+=ruling(x+left+space,yy,right,s,g);
-              for(let xx=g.inset;ci<copies&&xx+tw<=right-g.inset+.01;xx+=Math.max(step,1),ci++)out+=window.LocalFonts.draw(word.en,x+left+space+xx,yy+g.height*2/3+g.offset,g.size,s.tc||'#ccc',s);
-            }return out;
-          }});
-          if(example){const p=splitDescription(example);for(const en of wrap(p.en,max,g.size,s))push(createRow([{en,x:g.inset,kind:'l'}],p.cn,s,g,width),group);}
+          const parts=input.split('|'),word=splitDescription(parts[0]);
+          const en=word.en.replaceAll('+','').replaceAll('/',''),notes=[parts[1]||word.cn,parts[2]||''];
+          const inset=number(String(s.wzsxpy||'').split(/[,，]/)[1],6,0,100)*PX;
+          const cell={...g,inset},font=window.LocalFonts,ink=s.ybzc||'#000',pen=s.tc||'#ccc';
+          if(en.startsWith('\\')){
+            const value=en.slice(1);
+            for(let row=0;row<=mh;row++)push(createRow([{en:value,x:inset,kind:row?'j':'l'}],row?'':notes.find(Boolean),s,cell,width),group);
+            for(let row=0;row<empty;row++)push(createRow([], '',s,cell,width),group);
+          }else{
+            const [leftSpec,rightSpec]=String(s.zckd||'350自动-自动').split('-');
+            const tw=font.measure(en,g.size,s),space=Math.min(width*.2,number(s.ljj,8)*PX);
+            const min=number(leftSpec)?Math.round(number(leftSpec)/10/PX)*PX:130*PX;
+            const left=Math.min(width*.85,/^\d+(\.\d+)?$/.test(leftSpec)?min+2*inset:Math.max(min,tw+2*inset));
+            const right=width-left-space,step=Math.max(tw+colGap,Math.round(number(rightSpec)/10/PX)*PX);
+            const copies=Math.round(number(s.mzcs,5,0,200)),rows=Math.max(1,mh+empty),single=rows===1;
+            const stack=rows*g.rowHeight+(rows-1)*innerGap,desc=single&&notes.some(Boolean)&&!s.smwznoheight?(number(s.hzfsize,18)+4)*PX:0;
+            const centerNote=(v,x,y,w,fs)=>v?`<text x="${x+w/2}" y="${y}" text-anchor="middle" font-family="LocalKai,serif" font-size="${Math.min(fs,Math.max(1,w-2*PX)/[...v].length)}" fill="${esc(s.cncolor||'#222')}">${esc(v)}</text>`:'';
+            group.push({height:stack+desc,gap,draw(x,y){
+              const above=single&&s.smwzwz==='sf',top=y+(above?desc:0),yy=top+g.height*2/3+g.offset;
+              const scale=Math.min(1,Math.max(PX,left-2*inset)/Math.max(PX,tw)),start=x+(left-tw*scale)/2;
+              let out=ruling(x,top,left-PX,s,cell,true);
+              if((word.en.includes('+')||s.layout==='split')&&scale===1)out+=splitWord(word.en.replaceAll('+','/'),start,yy);
+              else out+=font.draw(en,start,yy,g.size*scale,ink,s);
+              const rx=x+left+space;
+              for(let row=0;row<rows;row++){
+                const ry=top+row*(g.rowHeight+innerGap);
+                out+=ruling(rx,ry,right,s,cell);
+                if(!single&&row>=mh)continue;
+                for(let k=0;k<copies&&2*inset+k*step+tw<=right+.01;k++)out+=font.draw(en,rx+inset+k*step,ry+g.height*2/3+g.offset,g.size,pen,s);
+              }
+              if(single){
+                const noteY=above?top-(number(s.hzfsize,18)+4)*PX:top+stack;
+                out+=centerNote(notes[0],x,noteY+17*PX,left,18*PX)+description(notes[1],rx,noteY,right,s,cell);
+              }else{
+                const labels=notes.filter(Boolean),rest=stack-g.rowHeight;
+                labels.forEach((v,k)=>{out+=centerNote(v,x,top+g.rowHeight+rest*(k+1)/(labels.length+1)+5*PX,left,16*PX);});
+              }
+              return out;
+            }});
+            for(let j=3;j<parts.length;j+=2){
+              const example=splitDescription(parts[j]);
+              wrap(example.en,width-2*inset,g.size,s).forEach((en,k)=>push(createRow([{en,x:inset,kind:'j'}],k?'':parts[j+1]||example.cn,s,cell,width),group));
+            }
+          }
         }else{
           const parts=input.split('|'),word=splitDescription(parts[0]);
           const count=Math.round(number(s.mzcs,t.id==='endzm'?12:3,0,200));
-          repetition(word.en,word.cn,count,mode[1]||mode[0]||'l',Math.max(1,mh),group);
+          const extra=t.id==='endclj'&&!!s.ycybz;
+          repetition(word.en,word.cn,count+Number(extra),(extra?'l':'')+mode.at(-1),Math.max(1,mh),group);
+          if(t.id==='endclj')for(let k=0;k<empty;k++)push(createRow([], '',s,g,width),group);
           for(let j=1;j<parts.length;j++){
             const p=splitDescription(parts[j]);
-            for(const en of wrap(p.en,max,g.size,s))push(createRow([{en,x:g.inset,kind:mode[0]?.[0]==='j'?'j':mode[0]?.[0]==='i'?'i':'l'}],p.cn,s,g,width),group);
+            const kind=mode.at(-2)?.startsWith('l')?'l':'j';
+            wrap(p.en,max,g.size,s).forEach((en,index)=>push(createRow([{en,x:g.inset,kind}],index?'':p.cn,s,g,width),group));
           }
         }
-        for(let k=0;k<empty;k++)push(createRow([], '',s,g,width),group);
+        if(!['endclj','danci'].includes(t.id))for(let k=0;k<empty;k++)push(createRow([], '',s,g,width),group);
         if(innerGap>0&&group.length>1){
           const height=group.reduce((a,b)=>a+b.height,0)+innerGap*(group.length-1);
           blocks.push({height,gap,children:group,draw(x,y){let out='';for(const row of group){out+=row.draw(x,y);y+=row.height+innerGap;}return out;}});
