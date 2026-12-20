@@ -19,7 +19,7 @@
     }
   }
   function margins(v) {
-    const a = String(v || '15').split('-').map(x => num(x, 15, 0, 100));
+    const a = String(v || '15').split('-').map(x => num(x, 15, 0, 1200));
     return a.length === 1 ? Array(4).fill(a[0]) : a.length === 2 ? [a[0],a[1],a[0],a[1]] : [a[0],a[1]??a[0],a[2]??a[0],a[3]??a[1]];
   }
   function py(c) { if(!c)return '';try { return window.pinyinPro.pinyin(c, {toneType:'symbol',type:'array',nonZh:'consecutive'}).join(' '); } catch { return ''; } }
@@ -122,7 +122,28 @@
   function grouped(str,x,y,w,size,color) {
     const a=[...String(str||'').matchAll(/\[([^\]]*)\]/g)].map(m=>m[1]);
     if(!a.length)return text(str,x,y,size,color);
-    return a.map((t,i)=>text(t.replace(/#\d+_#/g,'________'),x+(a.length===1?0:w*i/(a.length-1)),y,size,color,i===0?'start':i===a.length-1?'end':'middle')).join('');
+    return a.map((t,i)=>text(t.replace(/#(\d+)_#/g,(_,length)=>'_'.repeat(Math.min(100,Math.round(Number(length)/(size*.5))))),x+(a.length===1?0:w*i/(a.length-1)),y,size,color,i===0?'start':i===a.length-1?'end':'middle')).join('');
+  }
+  function englishHeader(value,x,y,w,size,color){
+    const strings=Array.from(value.matchAll(/\[([^\]]*)\]/g),m=>m[1]);
+    if(!strings.length)strings.push(value);
+    const lines=strings.map(str=>str.split(/(#\d+_#|_{2,})/).filter(Boolean).map(part=>{
+      const token=part.match(/^#(\d+)_#$/),rule=token||/^_+$/.test(part);
+      const width=rule?(token?Number(token[1]):part.length*size*.82):Array.from(part).reduce((sum,ch)=>sum+(ch.charCodeAt(0)>255?1:.55)*size,0);
+      return {part,rule,width};
+    }));
+    const sum=lines.flat().reduce((total,p)=>total+p.width,0);
+    const scale=Math.min(1,w/(sum+Math.max(0,lines.length-1)*2)),gap=(w-sum*scale)/Math.max(1,lines.length-1);
+    let result='';
+    for(const parts of lines){
+      for(const item of parts){
+        const len=item.width*scale;
+        if(item.rule)result+=path('M'+x+','+(y+.6)+'h'+len,color,.2);
+        else result+=text(item.part,x,y,size*scale,color,'start','Arial,PingFang SC,sans-serif');
+        x+=len;
+      }x+=gap;
+    }
+    return result;
   }
   async function render(s,t) {
     s={...s};
@@ -134,18 +155,21 @@
     if(s.pygxs&&(!s.pytype||s.pytype==='none'))s.pytype='first';
     if(s.bsxs&&(!s.bstype||s.bstype==='none'))s.bstype='nogezi';
     if(s.jjccysf){s.mathOp=({'+':'+','-':'−','+-':'mixed','×':'×','÷':'÷','×÷':'muldiv'})[s.jjccysf]||'+';s.mathCols=s.yhjt||s.mathCols;s.problemCount=s.scts||(num(s.myhs,10)*num(s.yhjt,3)*num(s.yeshu,1));}
-    await window.CharacterData?.ready();
+    const hanNeeded=!/^(en|danci)/.test(t.id)||s.layout==='bilingual';
+    if(hanNeeded)await window.CharacterData?.ready();
+    if(s.layout==='bilingual')await window.LocalFonts?.prepare({fonttype:'LocalKai'});
     if(!/^(en|danci)/.test(t.id)&&!s.sysfont&&['LocalKai','楷体',undefined].includes(s.fonttype))await window.LocalFonts?.prepare({fonttype:'LocalKai'});
     if(['pinyin','pyzmss'].includes(t.id))await window.LocalFonts?.prepare({fonttype:'LocalPinyin'});
     absent=new Set();
-    await loadChars(s.words||'');
-    if(window.ChineseLayout)await loadChars(window.ChineseLayout.tokens(s.words||'').join(''));
+    if(hanNeeded)await loadChars(s.words||'');
+    if(hanNeeded&&window.ChineseLayout)await loadChars(window.ChineseLayout.tokens(s.words||'').join(''));
     const [W,H] = String(s.pagesize||'210,297').split(',').map((x,i)=>num(x,i?297:210,50,1200));
     const bleed=margins(s.papercx||'0'),paperW=W+bleed[1]+bleed[3],paperH=H+bleed[0]+bleed[2];
     const [cx,cy] = String(s.yzy||'1,1').split(',').map(x=>Math.round(num(x,1,1,4)));
     const cw=W/cx,ch=H/cy;
     let m=margins(s.ppd); if(m[0]+m[2]>=ch-15||m[1]+m[3]>=cw-15) m=[5,5,5,5];
-    m[1]+=num(s.yzyns);m[3]+=num(s.yzyns);m[0]+=num(s.yzynszx);m[2]+=num(s.yzynszx);
+    if(s.measuredEnglish&&(cw-m[1]-m[3]<=5||(cx>1&&2*num(s.yzyns)/(cx-1)>m[1]+m[3])||ch-m[0]-m[2]<=2*num(s.yzynszx)+5))throw Error('页中页内缩值过大');
+    if(!s.measuredEnglish){m[1]+=num(s.yzyns);m[3]+=num(s.yzyns);}m[0]+=num(s.yzynszx);m[2]+=num(s.yzynszx);
     const bw=cw-m[1]-m[3], bh=ch-m[0]-m[2];
     const colGap=num(s.ljj,0,0,100)/10,cols=Math.round(num(s.n,12,1,50)),size=num(s.gsize,(bw-(cols-1)*colGap)/cols,2,Math.min(bw,bh));
     const n=Math.max(1,Math.floor((bw+colGap)/(size+colGap)+.001)), id=t.id;
@@ -156,20 +180,65 @@
     const pinyinFor = c => s.charData?.[c]?.py || s.pyOverrides?.[c] || window.CharacterData?.info(c,s)?.pinyin?.split('、')[0] || py(c);
     let logical=[],out='',y=0,startY=0,pageNo=0,contentBottom=0;
     const titleSpace=()=>pageField(s.titlestr,pageNo)?12:0;
+    const styled=!!s.measuredEnglish,style=String(s.styleId),px=25.4/96;
+    const shared=styled&&['10577','10578','17485','23542','32950','25295','25297'].includes(style);
+    const sheetTitle=(ttl,header)=>{
+      const dict=['25295','25297'].includes(style),article=['3871','27483'].includes(style);
+      const tint=s.titleColor||(article?'#952727':gc);
+      const rowY=({10577:68,10578:74,17485:81,23542:78,32950:75,25295:65,25297:64})[style];
+      if(shared&&pageNo%(cx*cy))return;
+      if(shared&&cx>1)out+='<g transform="translate('+(-num(s.yzyns))+',0)">';
+      if(ttl){
+        const size=({10577:30,10578:30,17485:36,23542:32,32950:30,25295:29,25297:29,3871:32,27483:32,50051:31,50193:31,59975:34})[style]||35;
+        const fs=Math.min(size*px,(shared?W-26:cw-28)/Math.max(1,Array.from(ttl).reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.55),0)));
+        const center=(shared?W:cw)/2;
+        const baseline=shared?rowY*px:y+(({59975:8,3871:8.5,27483:8.5,18320:9})[style]||9.9);
+        out+=text(ttl,center,baseline,fs,tint,'middle','Arial,PingFang SC,Microsoft YaHei,sans-serif','data-part="titlestr"');
+        if(!shared)y+=(({3871:40,27483:40,50051:56,50193:56,59975:51,18320:42})[style]||60)*px;
+      }
+      if(header){
+        const hy=shared?(({10577:109,10578:128,17485:121,23542:127,32950:116,25295:103,25297:105})[style]||105)*px:y+(article?11:7.9);
+        const full=shared||['42469','42472'].includes(style);
+        out+='<g data-part="headcont">'+englishHeader(header,full?15:m[3],hy,full?(shared?W:cw)-30:bw,(dict?16:18)*px,article?s.jxcolor:shared&&style!=='17485'?'#333333':gc)+'</g>';
+        if(!shared)y+=(article?56:38)*px;
+      }
+      if(s.subheading){
+        if(style==='59975')out+='<rect x="15" y="12" width="20" height="7" rx="3.5" fill="'+esc(gc)+'"/>';
+        out+=text(s.subheading,style==='59975'?25:W/2,style==='59975'?17:24,3.6,style==='59975'?'white':gc,'middle','Arial,PingFang SC,sans-serif','data-part="subheading"');
+      }
+      if(shared&&cx>1)out+='</g>';
+      if(dict){
+        const right=style==='25297',a=14.4,top=30.6,b=W-14.4,bottom=H-13;
+        const cut=right?b-29.5:bottom-34;
+        out+=path('M'+a+' '+top+'H'+b+'V'+bottom+'H'+a+'Z',gc,.38);
+        out+=path(right?'M'+cut+' '+top+'V'+bottom+'M'+cut+' '+(top+10)+'H'+b:'M'+a+' '+cut+'H'+b+'M'+(a+12)+' '+cut+'V'+bottom,gc,.24);
+        if(right)out+=text(s.correctionCaption,cut+14.75,top+7,4.7,sample,'middle','LocalKai','data-part="correctionCaption"');
+        else Array.from(s.correctionCaption||'').slice(0,5).forEach((c,j)=>{out+=text(c,a+6,cut+8+j*6,4.8,sample,'middle','LocalKai','data-part="correctionCaption"')});
+      }
+    };
+
     function begin(){
       const ttl=pageField(s.titlestr,pageNo),header=pageField(s.headcont,pageNo);
       out='';y=m[0];
+      if(styled){
+        sheetTitle(ttl,header);if(style==='25295')y+=90*px;
+        startY=y;contentBottom=ch-m[2]+(style==='18320'?3.5:0);return;
+      }
       if(ttl){out+=text(ttl,cw/2,y+8,9.26,gc,'middle');y+=15.87;}
       if(header){out+=grouped(header,m[3],y+7.9,bw,4.7625,gc);y+=10.05;}
       startY=y;contentBottom=ch-m[2]-(s.footcont?7:0);
       if(t.id==='ybsf'&&parseFloat(s.yn)>0)contentBottom=Math.min(contentBottom,startY+Math.floor(num(s.yn,1,1,100))*(size+gap));
     }
     function finish(){
+      if(styled&&s.tcwy&&fillLayout&&!['dictation','correct','bilingual'].includes(s.layout)){
+        const row=fillLayout.blank();
+        while(y+row.height<=contentBottom+.01){out+=row.draw(m[3],y);y+=row.height+fillLayout.gap;}
+      }
       const b=String(s.cborder||'0').split('-').map(Number);
       if(b[0]>0)out+=`<rect x="${m[3]-(b[1]||0)/10}" y="${startY-(b[1]||0)/10}" width="${bw+(b[1]||0)/5}" height="${Math.max(0,y-startY)+(b[1]||0)/5}" rx="${(b[2]||0)/10}" stroke="${esc(gc)}" fill="none" stroke-width="${b[0]/10}"/>`;
       const pn=num(s.showpageon,0)>0?pageNo+num(s.showpageon):'';
-      let footer=pageField(s.footcont,pageNo).replaceAll('#页码#',pn);
-      if(footer)out+=grouped(footer,m[3],ch-m[2]+5,bw,3,gc);
+      let footer=pageField(s.footcont,pageNo).replaceAll('#页码#',pn||pageNo+1);
+      if(footer)out+='<g data-part="footcont">'+grouped(footer,m[3],ch-m[2]+5,bw,styled?14*px:3,gc)+'</g>';
       else if(pn)out+=text(pn,cw/2,ch-m[2]+5,3,gc,'middle');
       logical.push(out); pageNo++;
     }
@@ -199,6 +268,7 @@
     }
     function meta(c){const d=window.CharacterData?.info(c,s)||{};ensure(5+size);let parts=[c,d.py||d.pinyin||pinyinFor(c)];if(!s.xsxm||s.xsxm.includes('bhs'))parts.push(`${cache.get(c)?.strokes.length||d.strokes||'—'} 画`);if(s.xsxm?.includes('bs'))parts.push('部首：'+d.radical);if(s.xsxm?.includes('jg'))parts.push(d.structure);out+=text(parts.filter(Boolean).join('  '),m[3]+1,y+3.5,3,sample);y+=5;}
     function blankRows(k){for(let i=0;i<k;i++)row([]);}
+    let fillLayout=null;
     begin();
     const words=String(s.words||'');
     const isEnglish=/^(en|danci)/.test(id),isMath=['sjstklxt','sxlstklxt','ssjslxt','csfjsf'].includes(id);
@@ -254,13 +324,14 @@
     }else if(special){
       for(const block of special){if(block.break){finish();begin();continue;}ensure(block.height);out+=block.draw(m[3],y);y+=block.height+(block.gap||0);}
     }else if(isEnglish){
-      const layout=await window.EnglishLayout.build(s,t,bw);
+      const layout=await window.EnglishLayout.build(s,t,bw,contentBottom-startY,{grid,glyph,startY,sheetH:ch});
+      fillLayout=layout;
       for(const block of layout.blocks){
         if(block.break){finish();begin();continue;}
         const rows=block.height>contentBottom-startY&&block.children?block.children:[block];
         for(const row of rows){ensure(row.height);out+=row.draw(m[3],y);y+=row.height+(row.gap??0);}
       }
-      if(s.tcwy){const blank=layout.blank();while(y+blank.height<=contentBottom){out+=blank.draw(m[3],y);y+=blank.height+layout.gap;}}
+      if(!styled&&s.tcwy){const blank=layout.blank();while(y+blank.height<=contentBottom){out+=blank.draw(m[3],y);y+=blank.height+layout.gap;}}
     }else if(id==='pinyin'||id==='pyzmss'){
       const fs=num(s.englishSize,8,2,20)*num(s.fsize,100,30,180)/100,rh=fs*2;
       const units=id==='pyzmss'?[...words.replace(/\s|[,，]/g,'')]:words.split(/[\s,，]+/).filter(Boolean),fontState={...s,fonttype:'LocalPinyin'};
@@ -378,7 +449,11 @@
     for(let i=0;i<logical.length;i+=cx*cy){
       let body='';
       if(s.background)body+=`<image href="${esc(s.background)}" width="${paperW}" height="${paperH}" preserveAspectRatio="none"/>`;
-      for(let j=0;j<cx*cy&&i+j<logical.length;j++)body+=`<g transform="translate(${bleed[3]+j%cx*cw},${bleed[0]+Math.floor(j/cx)*ch})">${logical[i+j]}</g>`;
+      if(shared&&s.tcwy&&fillLayout&&cx*cy>1){
+        while(logical.length<i+cx*cy){begin();finish();}
+      }
+      const colWidth=styled&&cx>1?cw-2*num(s.yzyns)/(cx-1):cw;
+      for(let j=0;j<cx*cy&&i+j<logical.length;j++)body+=`<g transform="translate(${bleed[3]+j%cx*colWidth+(styled&&cx>1?num(s.yzyns):0)},${bleed[0]+Math.floor(j/cx)*ch})">${logical[i+j]}</g>`;
       for(const e of s.overlays||[])if(!e.page||Number(e.page)===sheets.length+1)body+=overlay(e,s,W,H);
       sheets.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${paperW} ${paperH}" width="${paperW}mm" height="${paperH}mm" class="sheet" role="img" aria-label="${esc(t.title)} 第${sheets.length+1}页"><defs><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}.overlay{cursor:move}.overlay-hit{pointer-events:all}</style></defs><rect width="${paperW}" height="${paperH}" fill="white"/>${body}</svg>`);
     }

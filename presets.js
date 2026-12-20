@@ -1,40 +1,52 @@
 (()=>{
-const vocabulary='book书本\nschool学校\nruler尺子\nteacher老师\npencil铅笔\napple苹果\nstudent学生\nwater水\nmorning早晨\nfriend朋友\nflower花\nwindow窗户';
-const alphabet=Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>c+c.toLowerCase());
-const examples='book书本|I have a book.我有一本书。\nrule规则|We follow the rules.我们遵守规则。\nname名字|What is your name?你叫什么名字？';
-const phrases='save money存钱\npay for支付\nat the store在商店\non sale打折出售\nbuy a gift买礼物\nhow much多少钱';
-const unit='Unit 1 What do you do with money?';
-const blue={gc:'#42a4da',jxcolor:'#42a4da',titlestr:unit,headcont:'[重点单词]',gsize:10};
-const list='name|/neɪm/|名字\nnice|/naɪs/|美好的\nschool|/skuːl/|学校\nstudent|/ˈstjuːdənt/|学生';
+// Local examples and measurements from the rendered worksheet controls (mm, px).
+const words='book书本\nruler尺子\npencil铅笔\nschoolbag书包\npen钢笔\nteacher老师\nschool学校\nclass班级\nfriend朋友\nwindow窗户\nflower花朵\napple苹果\nwater水\ncat猫\ndog狗\nmonkey猴子\nrabbit兔子\ntiger老虎\nmother母亲\nfather父亲\nred红色\nblue蓝色\nyellow黄色\ngreen绿色';
+const zh=words.split('\n').map(x=>x.replace(/^[a-z]+/,'')).join('\n'),latin=words.replace(/[\u3400-\u9fff]/g,'');
+const letters=Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',c=>c+' '+c.toLowerCase()).join('\n');
+const article='    Learning a little every day makes a big difference. We read, write and ask questions. When we make mistakes, we try again.\n    A good book can open a window to the world.';
+const list='□Unit 1\nname|/neɪm/|名字\nnice|/naɪs/|友好的\nschool|/skuːl/|学校\nstudent|/ˈstjuːdənt/|学生\nfriend|/frend/|朋友\nteacher|/ˈtiːtʃə/|老师\nclass|/klɑːs/|班级\npencil|/ˈpensəl/|铅笔\nruler|/ˈruːlə/|尺子\nbook|/bʊk/|书本';
+const examples='name 名字|What is your name?你叫什么名字？\nnice 友好的|Nice to meet you.很高兴见到你。\nbook 书本|I have a book.我有一本书。|This is his English book.这是他的英语书。\nruler 尺子|This is my ruler.这是我的尺子。\nclass 班级|We are in the same class.我们在同一个班。\nfriend 朋友|She is my friend.她是我的朋友。';
+const phrases='□🖋 重点单词\n|1.储蓄，存钱\n|2.花费\n|3.商店\n|4.礼物\n|5.销售\n|6.零用钱\n|7.节约用水\n|8.买一本书\n|9.为……付款\n|10.多少钱\n|11.去购物\n|12.在商店里';
+const head='[Name：][Class：][Date：        ]',school='[姓名：#40_#][班级：#35_#][评分：#25_#][日期：#35_#]',ruled='[Name：#40_#][Class：#40_#][Date：#30_#]';
+const hand='xuminH.woff',sea='hwyHengShuiTi.woff';
+const lookup={fonttype:hand,gsize:12,gzhjj:'50-30',khgd:8,lizifill:'#ebfeed',ljj:8,mh:1,mzcs:5,zckd:'380自动-自动',titlestr:'英语单词表练字帖',hzfsize:16};
+const phrase={titlestr:'Unit 1 What do you do with money?',fgxxx:'dashedsolid',gc:'#2eaad0',jxcolor:'#0d5280',gsize:10,gzhjj:100,khgd:5,smwzwz:'sf',smwznoheight:true,wzsxpy:'0,0',hzfsize:16,zkljj:100};
+const plain={titlestr:'英文脱格练习',headcont:'[Name:#40_#][Date:#25_#]',fonttype:sea,gsize:10,gzhjj:0,kh:1,xtcx:'0',jxcolor:'#c23a3a',tc:'#595959',ycybz:false,tcwy:true};
 const english={
- 1013:['letters',1,alphabet.join('\n'),{mzcs:10,tc:'#fa7777',gc:'#888888',jxcolor:'#888888',fgxxx:'dotted',gsize:12}],
- 3871:['plain',1,'Practice makes perfect.\nA good beginning is half done.\nWhere there is a will, there is a way.',{titlestr:'英文脱格练习',gc:'#ba4937',ybzc:'#2a4875',gsize:10,kh:1}],
- 10577:['translate',3,vocabulary,{titlestr:'单词默写：汉译英',gc:'#625650',smwzwz:'sf',gsize:11}],
- 10578:['meaning',3,vocabulary,{titlestr:'英译汉默写',gc:'#625650',gsize:11}],
- 17485:['repeat',2,vocabulary,{mzcs:3,gsize:9,gzhjj:32}],
- 18320:['bilingual',1,'hello你好\nschool学校\nbook书本\nfriend朋友',{titlestr:'中英词对照练习',gsize:12,tc:'#bed9cf'}],
- 23542:['letters',2,alphabet.slice(0,13).flatMap((c,i)=>[c,alphabet[i+13]]).join('\n'),{titlestr:'英文字母练习纸',mzcs:4,tc:'#ff9999',gc:'#999999',fgxxx:'on',gsize:11}],
- 25295:['dictation',4,Array(24).fill('_').join('\n')+'\n#句子\n_\n_\n_\n_', {titlestr:'每日英语单词句子听写纸',gc:'#777777',cborder:'2-8',gsize:10}],
- 25297:['correct',3,vocabulary+'\n#句子\n_\n_\n_', {titlestr:'每日英语单词句子听写纸',gc:'#777777',cborder:'2-8',gsize:10}],
- 26929:['word',1,list,{mh:1,mzcs:6,titlestr:'英语单词表练字帖',headcont:'[Unit 1]',gsize:11}],
- 27483:['guide',1,'Practice makes perfect.\nWe learn something new every day.\nNever give up.',{titlestr:'英文脱格练习',gc:'#ba4937',ybzc:'#2a4875',kh:1,gsize:10}],
- 32950:['side',2,vocabulary,{titlestr:'单词默写：汉译英',gc:'#888888',kh:1}],
- 37989:['word',1,list,{mh:2,mzcs:5,titlestr:'英语单词表练字帖',headcont:'[Unit 1]'}],
- 39550:['examples',1,examples,{tc:'#f39494',gc:'#777777',mzcs:3,mkgz:'j-ljj',gsize:10,gzhjj:28}],
- 42469:['side',2,vocabulary,{titlestr:'单词默写：汉译英',gsize:11}],
- 42472:['answer',2,vocabulary,{titlestr:'单词英译汉',gsize:11}],
- 49934:['parts',1,'name|/neɪm/|n. 名字|vt. 命名\nbook|/bʊk/|n. 书本|v. 预订\nlight|/laɪt/|n. 光|adj. 轻的',{gc:'#999999',mzcs:2,gsize:11}],
- 50051:['translate',2,phrases,blue],
- 50193:['translate',2,phrases+'\n#重点句子\nHow much is this book?这本书多少钱？\nI save money every week.我每周存钱。',blue],
- 58127:['split',1,'stu/dent|/ˈstjuːdənt/|学生\nteach/er|/ˈtiːtʃə/|教师\npen/cil|/ˈpensəl/|铅笔',{mh:2,mzcs:4,gsize:10}],
- 59975:['word',1,'doctor|/ˈdɒktə/|医生|She is a doctor.|她是一名医生。\nteacher|/ˈtiːtʃə/|教师|He is a teacher.|他是一名教师。',{titlestr:'英语词汇表同步练字帖',headcont:'[Unit 1 People at work]',mh:1,gsize:10}]
+ 1013:['letters',1,letters,{fonttype:hand,cgjj:0,fgxxx:'on',gc:'#999999',gzhjj:75,headcont:head,jxcolor:'#ff9999',mkgz:'ljiiijiiiii',mzcs:10,tc:'#ff9999',tcwy:true,xtcx:'1',zckd:176,dwxys:'#c1c1c1,0,2,0.5,17.86'}],
+ 3871:['plain',1,article,{...plain,gc:'#ffffff'}],
+ 10577:['translate',1,zh,{yzy:'3,1',yzyns:10,ppd:'35-8-15-8',gc:'#4f4f4f',jxcolor:'#895634',xtcx:'2',gzhjj:38,smwzwz:'sf',tcwy:true,titlestr:'单词默写：汉译英',headcont:school}],
+ 10578:['meaning',1,latin,{yzy:'3,1',yzyns:10,ppd:'38-8-17-8',fonttype:sea,gsize:10,gzhjj:140,gc:'#4f4f4f',jxcolor:'#895634',xtcx:'2',mh:0,mzcs:1,tcwy:true,titlestr:'英译汉默写',headcont:school,subheading:'把单词意思写在下方'}],
+ 17485:['repeat',1,words,{yzy:'2,1',yzyns:6,ppd:'35-8-17-8',fgxxx:'dotted',xtcx:'2',gzhjj:88,smwznoheight:true,tcwy:true,titlestr:'两列英文单词',headcont:head}],
+ 18320:['bilingual',1,'您好|hello\n请坐|sit down\n谢谢|thank you\n不客气|you are welcome\n对不起|sorry',{titlestr:'中英词对照练习',headcont:'[姓名：][班级：][日期：             ]',ppd:'8-15-17-15',gsize:15,gzhjj:140,n:12,bsxs:true,pytype:'dz',mzcs:2,bsmb:'#ff9999'}],
+ 23542:['letters',1,letters,{yzy:'2,1',yzyns:6,ppd:'38-7-15-7',fonttype:sea,cgjj:0,fgxxx:'on',gc:'#999999',gzhjj:65,jxcolor:'#777777',mkgz:'ljjjiiiiii',mzcs:10,tc:'#f9c1c1',tcwy:true,xtcx:'1',zckd:180,dwxys:'#ffffff,0,0,5,18.26',titlestr:'英文字母练习纸',headcont:school}],
+ 25295:['dictation',4,'ruler尺子\nname\nbook\nhand\n苹果\n老师\n学校\n班级\n#句子\nI like reading.我喜欢阅读。\n_\n_\n_\n_',{ppd:'18-18-150-18',titlestr:'每日英语单词句子听写纸',headcont:'[姓名：#40_# 班级：#30_# 学号：#20_#][第#20_#天]',gc:'#4f4f4f',gsize:10,gzhjj:96,smwznoheight:true,zkljj:20,tcwy:true}],
+ 25297:['correct',3,zh.split('\n').slice(0,18).join('\n')+'\n#句子\n|请打开这本书。\n|这是我的老师。\n_\n_\n_\n_',{ppd:'41-46-137-17',titlestr:'每日英语单词句子听写纸',headcont:'[姓名：#40_# 班级：#30_# 学号：#20_#][第#20_#天]',gc:'#4f4f4f',gsize:10,gzhjj:90,smwznoheight:true,zkljj:20,tcwy:true}],
+ 26929:['word',1,list,{...lookup,hzfsize:18}],
+ 27483:['guide',1,article,{...plain,gc:'#aaaaaa',fgxxx:'dottedsolid'}],
+ 32950:['side',1,zh,{titlestr:'单词默写：汉译英',headcont:school,yzy:'2,1',ppd:'38-15-15-45',gc:'#777777',fgxxx:'dotted',gzhjj:80,smwznoheight:true,hzfsize:20,tcwy:true}],
+ 37989:['word',1,list,{...lookup,fgxxx:'on',gzhjj:'50-40',kh:1,zckd:'380自动-280'}],
+ 39550:['examples',1,examples,{fonttype:hand,headcont:head,footcont:'[ ][第 #页码# 页][ ]',fgxxx:'on',gc:'#777777',tc:'#feb2b2',gzhjj:88,mkgz:'j-l',smwznoheight:true}],
+ 42469:['side',2,zh,{titlestr:'单词默写：汉译英',headcont:ruled,ppd:'15-15-17-48',gzhjj:80,smwznoheight:true,zkljj:460,tcwy:true}],
+ 42472:['answer',2,latin,{titlestr:'单词英译汉',headcont:ruled,ppd:'15-48-17-15',fgxxx:'dotted',gzhjj:80,zkljj:500,khgd:10}],
+ 49934:['parts',1,'name|/neɪm/|n. 名字|vt. 命名|adj. 著名的\nbook|/bʊk/|n. 书本|v. 预订\nlight|/laɪt/|n. 光|adj. 轻的|v. 点亮',{headcont:head,fgxxx:'dottedsolid',fonttype:sea,gc:'#666666',gsize:10,gzhjj:94,mzcs:2,smwznoheight:true,tcwy:true}],
+ 50051:['phrases',2,phrases,{...phrase,tcwy:true}],
+ 50193:['phrases',2,phrases+'\n#重点句子\n|13.你存钱了吗？\n|14.我每周都会存钱。\n|15.这本书多少钱？\n|16.我想买一份礼物。\n|17.我们一起去购物吧。',phrase],
+ 58127:['split',1,'stu+dent|/ˈstjuːdənt/|学生\ntea+cher|/ˈtiːtʃə/|教师\npen+cil|/ˈpensəl/|铅笔\nwin+dow|/ˈwɪndəʊ/|窗户\nclass+room|/ˈklɑːsruːm/|教室\nfoot+ball|/ˈfʊtbɔːl/|足球\nrain+bow|/ˈreɪnbəʊ/|彩虹\nhome+work|/ˈhəʊmwɜːk/|作业',{...lookup,titlestr:'',fonttype:sea,cgjj:6,fgxxx:'dotted',gzhjj:'60-30',kh:1,tc:'#cccccc',ybzc:'#000000',zckd:'350自动-330',hzfsize:18}],
+ 59975:['word',1,"□Unit 1 People at work\ndoctor|/ˈdɒktə/|医生|What does he do? He's a doctor.|他是做什么的？他是一名医生。\nteacher|/ˈtiːtʃə/|教师|She is my teacher.|她是我的老师。",{...lookup,titlestr:'英语词汇表同步练字帖',subheading:'外研版',headcont:'[Name:#45_#][Class:#35_#][Date:#35_#]',footcont:'[][#页码#][]',ppd:'12-15-12-15',fonttype:sea,cgjj:8,fgxxx:'on',gc:'#44b87e',gsize:10,gzhjj:'30-30',kh:1,ljj:6,mzcs:6}]
 };
+
 const target=x=>({'18320':'ensxsg','23778':'fmmb','17074':'zika','51321':'zika','18325':'kkt','47934':'wzlz','17914':'xingmingzdzt','31375':'xingmingzdzt','56007':'xingmingzdzt','25533':'xingmingzdzt','25560':'xingmingzdzt','31248':'xingmingzdzt','31371':'xingmingzdzt'}[x.id]||x.url);
 function settings(x){
  const name=x.title,id=x.id,en=english[id],has=k=>x.tags.includes(String(k)),t=target(x);
  if(en){
  const [layout,cols,words,opts]=en;
- return {styleId:id,words,layout,yhjgz:cols,zkljj:45,mh:1,kh:0,gzhjj:40,tcwy:false,fgxxx:'solid',headcont:/1057|2529|32950/.test(id)?'[姓名：________][班级：________][日期：________][得分：____]':'[Name:    ][Class:    ][Date:    ]',...opts};
+ return {styleId:id,words,layout,measuredEnglish:true,englishLayoutVersion:4,yhjgz:cols,zkljj:20,ppd:'15-15-17-15',yzy:'1,1',yzyns:0,yzynszx:0,
+   titlestr:'',headcont:'',footcont:'',cborder:'0',fonttype:'HengShuiTi1.woff',mkgz:'lj',gsize:12,fsize:100,tcwy:false,fgxxx:'solid',xtcx:'1-0.5',smwznoheight:false,smwzwz:'xf',
+   mh:1,kh:0,gzhjj:88,zckd:'自动',mzcs:3,cgjj:10,hzfsize:18,tc:'#cccccc',gc:'#13b061',jxcolor:'#ff3d00',ybzc:'#333333',wzsxpy:'0',
+   splitFirst:'#e73562',splitSecond:'#1c76cc',wordCaption:'单词：',sentenceCaption:'短语 / 句子：',correctionCaption:'订正栏',
+   titleColor:({10577:'#666666',10578:'#666666',23542:'#000000',32950:'#666666',50051:'#666666',50193:'#666666'})[id],
+   ...opts};
  }
  const s={styleId:id,titlestr:name.replace(/[（(]高级VIP[）)]/,''),words:'天地人日月山水田火',tcwy:false};
  if(/横/.test(name)&&/A[34]/.test(name))s.pagesize='297,210';
@@ -87,10 +99,11 @@ function settings(x){
      59266:'拼音|阳光空气学校花朵\n临写|春回大地万物复苏\n组词|花鸟鱼虫\n诗句|小荷才露尖尖角，早有蜻蜓立上头。\n方格|我爱我的家乡\n横线|碧绿的荷叶像一把把撑开的小伞。'
    };
    if(sections[id])Object.assign(s,{words:sections[id],exam:true,tc:['23690','59266'].includes(id)?'#e47074':'#b5b5b5',ppd:'12',n:3,t:'tzg'});
-   if(id==='31375')Object.assign(s,{mzztjy:'1-0',mh:2,kh:0,bstype:'gezi',pytype:'none',pygxs:false,tc:'#fb9696',bsmb:'#ef5d5d',gc:'#76aef5',gzhjj:12,n:12});
+   if(id==='31375')Object.assign(s,{yzy:'1,2',ppd:'28-18-18-18',mzztjy:'0-1-1-0-0',mh:2,kh:0,bstype:'gezi',pytype:' ',pygxs:false,tc:'#f9c1c1',bsmb:'#ff9999',gc:'#118ae7',gzhjj:'自动-12',n:11,gsize:'自动',ljj:4,gzyj:3,titlestr:'',headcont:'',cborder:'0'});
    if(id==='47773')Object.assign(s,{words:'春天 寻找 眉毛 野花\n解冻 脱掉 棉花 田野\n原来 大叔 太太 做客\n正在 书写 长河 美好\n动物 植树 碧空 如洗',bushoucolor:'#eb3939',kh:1,gsize:15,gc:'#33b880',pytype:'mh',t:'tzg'});
    if(id==='24786')Object.assign(s,{words:'横|一二三十土王|起笔稍顿，向右行笔，收笔轻按。\n竖|十干千中木下|行笔挺直，注意垂露和悬针的区别。',gc:'#333333',tc:'#b8b8b8',ppd:'12',t:'tzg'});
  }
+ if(id==='17914')Object.assign(s,{ppd:'25-15-15-15',gc:'#13b061',tc:'#f9c1c1',n:11,gsize:'15-8',gzhjj:40,mh:2,kh:0,mzztjy:'0-0-0-1-0',pytype:'sh',cborder:'2-20-8',titlestr:'',headcont:'',gzyj:5,ljj:0});
  return s;
 }
 window.StylePresets={settings,target,english};

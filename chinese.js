@@ -109,6 +109,64 @@
       }return blocks;
     }
     if(id==='xingmingzdzt'){
+      const counts=String(s.mzztjy).split('-').map(v=>Math.round(N(v,0,0,30)));
+      if(counts.length===5){
+        const names=String(s.words||'').trim().split(/[\s,，、]+/).filter(Boolean);
+        const order=counts.flatMap((n,i)=>Array(n).fill(i));
+        if(!order.length)throw Error('每种页数中至少一项需大于 0');
+        if(names.length*order.length>300)throw Error('姓名练习请分批生成，每批最多 300 页');
+        const dx=N(s.ljj,0,0,100)/10;
+        const cols=Math.min(Math.floor((w+dx)/(base+dx)+.001),Math.round(N(s.n,11,1,50)));
+        const inset=(w-cols*base-(cols-1)*dx)/2;
+        const reps=Math.round(N(s.mh,2,1,30)),skip=Math.round(N(s.kh,0,0,30));
+        const pitch=String(s.gzhjj).split('-'),inner=N(pitch[1],0,0,300)/10;
+        const withPy=!!s.pytype?.trim()&&s.pytype!=='none';
+        const pyHeight=N(String(s.gsize).split('-')[1],base*.5,1,base);
+        for(const name of names)for(const kind of order){
+          const chars=[...name];
+          if(cols<chars.length)throw Error('请减小格子或增加每行格数，以容纳完整姓名');
+          if(blocks.length)blocks.push({break:true});
+          const individual=kind<=1,groups=kind===3,cycle=reps+skip;
+          const space=Math.round(N(s.qmkhsl,1,0,10)),stride=chars.length+space;
+          const copies=Math.floor((cols+space)/stride);
+          const rows=[];
+          let height=0;
+          for(let r=0;r<150;r++){
+            const first=kind===0?true:r%cycle===0,ph=withPy&&(s.pytype==='every'||first&&kind!==2||!r)?pyHeight:0;
+            const gap=!r?0:(individual||groups)&&!first?inner:(pitch[0].includes('自动')?0:Math.max(0,step));
+            if(height+gap+base+ph>e.pageHeight+.001)break;
+            rows.push({r,ph,first,gap});height+=base+ph+gap;
+          }
+          if(!rows.length)throw Error('姓名格超出纸张，请调小格子或边距');
+          if(groups)while(rows.length>cycle&&rows.length%cycle){const row=rows.pop();height-=base+row.ph+row.gap;}
+          const extra=String(s.gzhjj).includes('自动')?(e.pageHeight-height)/(2+rows.filter(row=>row.r&&(!individual||row.first)).length):0;
+          blocks.push({height:e.pageHeight,draw(x,y){
+            let out='';y+=extra;
+            for(const {r,ph,first,gap} of rows){
+              y+=gap+(r&&(!individual||first)?extra:0);
+              for(let i=0;i<cols;i++){
+                const col=i%stride,xx=x+inset+i*(base+dx);
+                const c=individual?chars[(kind===0?Math.floor(r*chars.length/rows.length):Math.floor(r/cycle))%chars.length]:col<chars.length&&i<copies*stride?chars[col]:'';
+                const blank=kind===4||!c||((individual||groups)&&r%cycle>=reps);
+                const sample=individual?first&&!i:(groups?first:!r)&&i<chars.length;
+                const pen=sample?ink:trace;
+                if(ph&&c){
+                  out+=grid(xx,y,base,ph,'pinyin',s);
+                  if(!blank)out+=text(pinyin(c),xx+base/2,y+ph*.76,ph*.65,pen,'middle','LocalPinyin');
+                }
+                if(groups&&!c)continue;
+                out+=grid(xx,y+ph,base,base,s.t,s);
+                if(blank)continue;
+                const progress=individual&&first&&i>0&&i<=(cache.get(c)?.strokes.length||0);
+                out+=progress?glyph(c,xx,y+ph,base,base,ink,s,i,true):glyph(c,xx,y+ph,base,base,pen,s);
+              }
+              y+=base+ph;
+            }
+            return out;
+          }});
+        }
+        return blocks;
+      }
       const [standard,whole]=String(s.mzztjy||'1-0').split('-').map(v=>Math.round(N(v,0,0,30)));
       if(!standard&&!whole)throw Error('每种页数至少有一项大于 0，如 1-1');
       const names=String(s.words||'').split(/\s+/).filter(Boolean);

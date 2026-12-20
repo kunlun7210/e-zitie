@@ -20,9 +20,27 @@
   function selected(s){return fonts.get(s.sysfont||s.fonttype||'HengShuiTi1.woff');}
   function size(s,height){const ratio=entries.find(x=>x[0]===s.fonttype)?.[2]||2.8;return height/3*ratio*(Number(s.fsize)||100)/100;}
   let canvas;
+  // Some handwriting faces have no space glyph. Use the same advance for
+  // line fitting and SVG output, without drawing the missing-glyph box.
+  function runs(font,value,size,spacing,draw){
+    const options={kerning:true,letterSpacing:spacing/size};
+    const parts=/\s/.test(value)?value.split(/(\s+)/):[value];
+    let width=0;
+    for(const part of parts){
+      if(!part)continue;
+      if(/^\s/.test(part)){
+        const blank=font.charToGlyphIndex(' ')?font.getAdvanceWidth(' ',size):size/3;
+        width+=part.length*(blank+spacing);
+      }else{
+        if(draw)draw(part,width,options);
+        width+=font.getAdvanceWidth(part,size,options);
+      }
+    }
+    return width;
+  }
   function measure(value,size,s){
     const font=selected(s),spacing=(parseFloat(s.lspacing)||0)*25.4/96;
-    if(font)return font.getAdvanceWidth(value,size,{kerning:true,letterSpacing:spacing/size});
+    if(font)return runs(font,value,size,spacing);
     if(typeof document!=='undefined'){
       canvas ||= document.createElement('canvas');const c=canvas.getContext('2d');
       c.font=`${s.enfstyle?'italic ':''}${s.enfweight?'bold ':''}${size}px "${s.sysfont||family(s.fonttype)}"`;
@@ -34,9 +52,9 @@
     const font=selected(s),spacing=(parseFloat(s.lspacing)||0)*25.4/96;
     let content;
     if(font){
-      const p=font.getPath(value,x,baseline,size,{kerning:true,letterSpacing:spacing/size});
+      let d='';runs(font,value,size,spacing,(part,dx,options)=>{d+=font.getPath(part,x+dx,baseline,size,options).toPathData(4)});
       const outline=['outline','dashed','kxz','kxxx'].includes(s.syxx);
-      content=`<path d="${p.toPathData(4)}" fill="${outline?'none':esc(color)}" ${outline||s.enfweight?`stroke="${esc(color)}" stroke-width="${size*(outline?.012:.018)}" stroke-linejoin="round"`:''} ${['dashed','kxxx'].includes(s.syxx)?'stroke-dasharray=".5 .4"':''}/>`;
+      content=`<path d="${d}" fill="${outline?'none':esc(color)}" ${outline||s.enfweight?`stroke="${esc(color)}" stroke-width="${size*(outline?.012:.018)}" stroke-linejoin="round"`:''} ${['dashed','kxxx'].includes(s.syxx)?'stroke-dasharray=".5 .4"':''}/>`;
       if(s.enfstyle)content=`<g transform="translate(0 ${baseline}) skewX(-12) translate(0 ${-baseline})">${content}</g>`;
     }else content=`<text x="${x}" y="${baseline}" font-size="${size}" font-family="${esc(s.sysfont||family(s.fonttype))}" fill="${esc(color)}" letter-spacing="${spacing}" font-style="${s.enfstyle?'italic':'normal'}" font-weight="${s.enfweight?'bold':'normal'}">${esc(value)}</text>`;
     return `<g class="english-glyphs" data-font="${esc(s.sysfont||s.fonttype)}" data-text="${esc(value)}" aria-label="${esc(value)}">${content}</g>`;

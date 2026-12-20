@@ -52,6 +52,9 @@
   function normalize(s){
     if(!s||typeof s!=='object')throw Error('字帖文件格式错误');
     const d={...defaults(template),...s};
+    if(preset&&StylePresets.english[preset.id]&&s.styleId&&!s.measuredEnglish&&s.layout){
+      d.measuredEnglish=false; // Keep older .ezt files on their original layout.
+    }
     if(englishTemplate(template)&&!s.englishLayoutVersion){d.englishLayoutVersion=2;if(!s.sysfont&&!s.customFont)d.fonttype=defaults(template).fonttype;}
     if(!/^\d+(\.\d+)?,\d+(\.\d+)?$/.test(String(d.pagesize)))throw Error('纸张格式应为：210,297（毫米）');
     const wh=String(d.pagesize).split(',').map(Number);if(wh.some(x=>x<50||x>1200))throw Error('纸张宽高须为 50–1200 毫米');
@@ -60,7 +63,8 @@
     d.overlays=Array.isArray(d.overlays)?d.overlays.slice(0,100).filter(x=>['text','image','grid','qr'].includes(x.type)):[];
     return d;
   }
-  const savedDefaults=auditMode?{}:read(defaultKey,{});
+  let savedDefaults=auditMode?{}:read(defaultKey,{});
+  if(preset&&StylePresets.english[preset.id]&&!savedDefaults.measuredEnglish)savedDefaults={};
   if(englishTemplate(template)&&!savedDefaults.englishLayoutVersion)delete savedDefaults.fonttype;
   state=normalize({...defaults(template),...savedDefaults});
   const pending=auditMode?null:sessionStorage.getItem('ezt-import');
@@ -93,6 +97,87 @@
     if($('#guideline-settings'))$('#guideline-settings').onclick=guidelineDialog;
     const wordField=template.fields.find(f=>f.name==='words');if(wordField?.placeholder)$('#words').placeholder=wordField.placeholder;
   }
+  function measuredControls(){
+    const mode=state.layout;
+    if(mode==='bilingual')state.showCount??=true;
+    const hints={
+      letters:'每行一个字母组，例如 A a。间隔描字中的 l 是样字，j 是描字，i 留空。',
+      split:'输入 stu+dent|/ˈstjuːdənt/|学生。加号或斜杠分色，练习区自动合并。',
+      word:'每行输入 单词|音标|释义|英文例句|例句翻译。例句可省略。用 □Unit 1 新建单元。',
+      examples:'每行输入 单词释义|例句译文。多个例句用 | 隔开，例如 book书本|I have a book.我有一本书。',
+      bilingual:'每行输入 中文词语|英文，例如 你好|hello。也可用逗号分隔纯中文词语。',
+      parts:'用 | 分隔单词、音标和多组词性与释义，例如 book|/bʊk/|n. 书|v. 预订。',
+      phrases:'□ 开头为小标题。输入 |中文 显示提示，#重点句子 以下改用通栏。每行一项。',
+      side:'每行一个中文提示，英文书写区留空。',
+      meaning:'每行一个英文单词，下方留白写中文。',
+      translate:'每行一个中文词语，先从上往下排列，填满后换栏。',
+      answer:'每行一个单词。同一行左右排列，每个单词右侧留出译文横线。',
+      repeat:'每行一个英文单词，后接中文释义。左栏写满后再排右栏。',
+      guide:'输入英文段落，超长内容自动换行。每个示范行后可加空行。',
+      plain:'输入英文段落，按实际字宽换行。将格子颜色设为白色可仅保留基线。'
+    };
+    const fields=[];
+    if(!state.titleColor)state.titleColor=['guide','plain'].includes(mode)?'#952727':state.gc;
+    if(['dictation','correct'].includes(mode)){
+      hints[mode]='单词和短语分区填写。每行一个单词或中文提示，_ 表示空位，#句子 后面的内容单独排版。';
+      for(const [key,label] of [['wordCaption','单词栏名'],['sentenceCaption','句子栏名'],['correctionCaption','订正栏名']])fields.push(field(key,label));
+    }
+    if(mode==='split'){
+      fields.push(field('splitFirst','分色一',{type:'color'}),field('splitSecond','分色二',{type:'color'}));
+    }
+    if(mode==='bilingual')fields.push('<button type="button" id="pinyin-edit">校正拼音</button>',field('showCount','笔画数',{type:'checkbox'}),field('bsxs','显示笔顺',{type:'checkbox'}),field('n','每行格数',{type:'number',min:2,max:40}),field('pytype','拼音',{options:[['dz','显示'],[' ','隐藏']]}));
+    if('subheading' in state)fields.push(field('subheading','附加标题'));
+    if(state.titlestr)fields.push(field('titleColor','标题颜色',{type:'color'}));
+    $('#main-controls').insertAdjacentHTML('beforeend',fields.join(''));
+    $('.hint').textContent=(hints[mode]||'每行输入一项。')+' 输入 @@ 分页。';
+    const info=$('#style-info');
+    const select=document.createElement('select');
+    select.setAttribute('aria-label','切换英文样式');
+    select.style.cssText='max-width:100%;height:32px;padding:0 6px;background:white;border:1px solid #ddd;border-radius:3px';
+    for(const item of STYLES.filter(x=>x.tags.includes('4'))){
+      const option=new Option(item.title,item.id,false,item.id===state.styleId);
+      select.add(option);
+    }
+    select.oninput=e=>e.stopPropagation();
+    select.onchange=e=>{
+      e.stopPropagation();
+      const item=STYLES.find(x=>x.id===select.value);
+      if(!item)return;
+      const link='zitie-'+StylePresets.target(item)+'.html?style='+item.id;
+      const defaultsForStyle=preset?StylePresets.settings(preset):{};
+      if(state.words!==defaultsForStyle.words||state.overlays?.length||state.background||undo.length){
+        select.value=state.styleId;
+        showModal('切换至「'+item.title+'」','<p>当前内容已修改。可以保留原文套用新样式，或载入新样式的示例。切换会重置排版设置和附加图层。</p><div class="modal-actions"><button id="switch-keep">保留文字</button><button id="switch-new">使用示例</button><button id="switch-cancel">取消</button></div>');
+        $('#switch-cancel').onclick=()=>modal.close();
+        $('#switch-new').onclick=()=>location.href=link;
+        $('#switch-keep').onclick=()=>{sessionStorage.setItem('ezt-import',JSON.stringify({template:StylePresets.target(item),state:{...StylePresets.settings(item),words:state.words}}));location.href=link;};
+      }else location.href=link;
+    };
+    info.querySelector('strong')?.replaceWith(select);
+    if(['dictation','correct','phrases','bilingual'].includes(mode)){
+      const paired=mode==='bilingual';
+      const edit=document.createElement('button');
+      edit.type='button';edit.textContent=paired?'中英对照编辑':'分区编辑';info.append(' ',edit);
+      edit.onclick=()=>{
+        const lines=state.words.split('\n');
+        const cut=lines.findIndex(v=>/^#.*(?:句子|短语)/.test(v));
+        const marker=cut<0?(mode==='phrases'?'#重点句子':'#句子'):lines[cut];
+        const left=paired?lines.map(v=>v.split('|')[0]):cut<0?lines:lines.slice(0,cut);
+        const right=paired?lines.map(v=>v.split('|').slice(1).join('|')):cut<0?[]:lines.slice(cut+1);
+        showModal(edit.textContent,'<p>'+(paired?'中英文按行配对，可留空。':'每行一项，句子区使用通栏。可用 _ 留空。')+'</p><div class="modal-grid">'+dataInput('first',paired?'中文':'单词和短语',left.join('\n'),'textarea',!paired)+dataInput('second',paired?'英文':'句子',right.join('\n'),'textarea',!paired)+'</div><div class="modal-actions"><button type="button" id="apply-parts">应用并预览</button></div>');
+        const [a,b]=modal.querySelectorAll('textarea');
+        a.rows=b.rows=7;
+        $('#apply-parts').onclick=()=>{
+          const l=a.value.split('\n'),r=b.value.split('\n');
+          checkpoint();
+          state.words=paired?Array.from({length:Math.max(l.length,r.length)},(_,i)=>(l[i]||'')+(r[i]?'|'+r[i]:'')).join('\n'):[a.value,b.value?marker+'\n'+b.value:''].filter(Boolean).join('\n');
+          $('#words').value=state.words;modal.close();refreshCount();renderNow();
+        };
+      };
+    }
+    const back=info.querySelector('a');if(back)back.href='styles.html?tags=4';
+  }
+
   function chineseControls(){
     const aliases={fonttype:'描字字体',sysfont:'系统字体',bsqbys:'笔顺前笔',pygt:'拼音格',pygxs:'显示拼音'};
     const basic=[],more=[],seen=new Set();
@@ -100,6 +185,7 @@
       const key=f.name;if(!chineseKeys.has(key)||seen.has(key))continue;seen.add(key);
       const opts={help:f.help,type:f.type==='checkbox'?'checkbox':!['lizifill','bushoucolor','bslkys','bhjtcolor','gzbsmb','cchqdcolor'].includes(key)&&/^#[\da-f]{3,8}$/i.test(state[key])?'color':f.type==='number'?'number':'text',min:f.min,max:f.max,class:['tablehead','colorstrokes'].includes(key)?'full-control':''};
       if(f.tag==='select')opts.options=f.options.map(o=>[o.value,o.text]);
+      if(key==='mzztjy')opts.help='两项为单字、全名。五项依次为单字笔顺、按姓名顺序笔顺、全名描写、分列描写和空白页数。';
       const html=field(key,aliases[key]||f.label||key,opts);(f.advanced?more:basic).push(html);
     }
     if(template.fields.some(f=>f.name==='mkgz'))more.push(field('cellPattern','间隔描字',{help:'本地逐格规则：l为样字、j为描字、i为空格，按每行循环。留空使用模板默认。'}));
@@ -118,7 +204,7 @@
   function paintUI(){
     const current=STYLES.find(x=>x.id===state.styleId&&StylePresets.target(x)===template.id);
     $('#style-info').innerHTML=current?'<a href="styles.html?tags='+current.tags[0]+'">‹ 样式字帖</a>　<strong>'+E(current.title)+'</strong>　<button type="button" id="compare">查看原样张</button>':'';
-    if(current)$('#compare').onclick=()=>showModal(current.title+' · 原站公开样张','<p>本地版按样张重建，可修改内容和设置。复杂版面可能有差异。</p><img style="width:100%" src="'+E(current.pic)+'">');
+    if(current)$('#compare').onclick=()=>showModal(current.title+' · 原站公开样张','<p>可对照样张修改内容和设置，示例文字和部分布局有差异。</p><img style="width:100%" src="'+E(current.pic)+'">');
     document.title=(current?.title||template.title)+' · H字帖本地版';
     $('#template-name').textContent=current?.title||template.title;
     $('#paper-tools').innerHTML=`<b>纸张</b>${field('pagesize','尺寸',{list:'page-sizes',help:'宽,高，单位毫米。支持自定义尺寸。'})}<datalist id="page-sizes">${[['210,297','A4纵'],['297,210','A4横'],['297,420','A3纵'],['420,297','A3横'],['148,210','A5纵'],['210,148','A5横'],['182,257','B5纵'],['195,270','16K纵']].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</datalist><button type="button" class="teal" id="add-image">加图</button><button type="button" class="teal" id="add-text">加字</button><button type="button" class="teal" id="add-grid">加格</button><button type="button" class="teal" id="add-qr" title="二维码">▦</button>${field('yzy','页中页',{options:[['1,1','不分页'],['1,2','横1竖2'],['2,1','横2竖1'],['2,2','横2竖2'],['2,3','横2竖3'],['3,1','横3竖1']]})}${field('showpageon','页码',{type:'number',min:0})}${field('cborder','边框',{help:'粗细-内距-圆角，数值单位为0.1毫米。0为无边框。'})}<button type="button" id="paper-more-btn" class="more-paper" title="纸张边距与背景">＋</button>`;
@@ -143,11 +229,12 @@
     else mathControls();
     if(current&&state.layout){
       const extra=[];
-      if(!form.elements.namedItem('yhjgz')&&!['word','split','examples'].includes(state.layout))extra.push(field('yhjgz','每行列数',{type:'number',min:1,max:8}));
+      if(!state.measuredEnglish&&!form.elements.namedItem('yhjgz')&&!['word','split','examples'].includes(state.layout))extra.push(field('yhjgz','每行列数',{type:'number',min:1,max:8}));
       $('#main-controls').insertAdjacentHTML('beforeend',extra.join(''));
       $('#words').placeholder='每行一项，请参考示例输入';
       $('.hint').textContent=({split:'用 / 分隔不同颜色的字母组，如 stu/dent|/ˈstjuːdənt/|学生',word:'每行输入 单词|音标|释义|例句|例句翻译',examples:'每行输入 单词释义|英文例句中文翻译',parts:'每行输入 单词|音标|词性与释义|其他释义',dictation:'每行一个下划线 _ 表示一个空位，#句子 开始整行听写。',correct:'每行输入英文和中文提示，_ 表示空位，#句子 开始整行听写。'})[state.layout]||'每行一项，英文后可直接接中文释义。@@ 可分页。';
     }
+    if(state.measuredEnglish)measuredControls();
     if(current&&state.exam)$('.hint').textContent='每行一道题，格式为 题型|内容。可选拼音、组词、填表、临写、诗句、方格、横线。用 @@ 分页。';
     if(current?.id==='24786')$('.hint').textContent='每行输入 笔画名称|例字|书写要点。每页并排两组。';
     if(current?.id==='47773')$('.hint').textContent='每行一组，词语间用空格分隔。可调整部首颜色和空行数量。';
@@ -194,7 +281,7 @@
   function drawPreview(){
     if(!result)return;
     $('#preview').classList.toggle('all-pages',all);
-    const sample=!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id);
+    const sample=!state.measuredEnglish&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id);
     $('#preview').innerHTML=sample?`<img class="template-sample" src="${E(template.image)}" alt="${E(template.title)} 原版公开示例"><div class="sample-caption">原版公开示例；输入内容后显示本地生成结果。</div>`:all?result.sheets.join(''):result.sheets[page];
     $('#preview').classList.toggle('show-ruler',Boolean(state.toolbc));
     $('#page-controls').innerHTML=`<button type="button" id="prev-page" ${page===0?'disabled':''}>上一页</button><span>第 <input id="page-index" type="number" value="${page+1}" min="1" max="${result.sheets.length}" aria-label="预览页码"> / ${result.sheets.length} 页</span><button type="button" id="next-page" ${page===result.sheets.length-1?'disabled':''}>下一页</button>`;
@@ -317,9 +404,10 @@
     try{
       if(/\.(xlsx?|csv)$/i.test(f.name)){
         if(!window.XLSX)throw Error('本地表格库未加载');
-        const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),sheet=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
-        showModal('导入表格内容',`<p>${E(f.name)} · ${rows.length} 行，选择要导入的列（从 1 开始）。</p><label>列号 <input id="import-column" type="number" min="1" value="1" style="width:80px"></label><label> <input id="skip-heading" type="checkbox"> 跳过首行</label><pre style="max-height:200px;overflow:auto;white-space:pre-wrap">${E(rows.slice(0,8).map(r=>r.join(' | ')).join('\n'))}</pre><div class="modal-actions"><button class="primary" id="apply-import">导入内容</button></div>`);
-        $('#apply-import').onclick=()=>{const c=Math.round(N($('#import-column').value,1,1))-1;checkpoint();state.words=rows.slice($('#skip-heading').checked?1:0).map(r=>r[c]??'').join('\n');$('#words').value=state.words;modal.close();refreshCount();schedule();};
+        const wb=XLSX.read(await f.arrayBuffer(),{type:'array',...(/\.csv$/i.test(f.name)?{codepage:65001}:{})}),sheet=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
+        const merge=state.measuredEnglish&&['word','split','parts','examples','bilingual'].includes(state.layout);
+        showModal('导入表格内容',`<p>${E(f.name)} · ${rows.length} 行，选择要导入的列（从 1 开始）。</p><label>列号 <input id="import-column" type="number" min="1" value="1" style="width:80px"></label><label> <input id="skip-heading" type="checkbox"> 跳过首行</label>${merge?'<p><label><input id="import-many" type="checkbox"> 从所选列开始合并后续各列，用 | 分隔</label></p>':''}<pre style="max-height:200px;overflow:auto;white-space:pre-wrap">${E(rows.slice(0,8).map(r=>r.join(' | ')).join('\n'))}</pre><div class="modal-actions"><button class="primary" id="apply-import">导入内容</button></div>`);
+        $('#apply-import').onclick=()=>{const c=Math.round(N($('#import-column').value,1,1))-1;checkpoint();state.words=rows.slice($('#skip-heading').checked?1:0).map(r=>$('#import-many')?.checked?r.slice(c).join('|').replace(/\|+$/,''):r[c]??'').join('\n');$('#words').value=state.words;modal.close();refreshCount();schedule();};
       }else if(/\.txt$/i.test(f.name)){checkpoint();state.words=await f.text();$('#words').value=state.words;refreshCount();schedule();}
       else loadDocument(JSON.parse(await f.text()));
     }catch(err){toast('打开失败：'+err.message);}
@@ -331,7 +419,7 @@
     if(state.customFont)css+=`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`;
     return svg.replace(/<defs>[\s\S]*?<\/defs>/,`<defs><style>${css}</style></defs>`).replace(/<rect class="overlay-hit"[^>]*\/>/g,'');
   }
-  function hasContent(){if(!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id)){toast('请先输入字帖内容；当前图片是模板示例。');return false;}return true;}
+  function hasContent(){if(!state.measuredEnglish&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id)){toast('请先输入字帖内容；当前图片是模板示例。');return false;}return true;}
   async function exportSVG(){if(!result||!hasContent())return;try{const svg=await embedFonts(result.sheets[page]);download(new Blob([svg],{type:'image/svg+xml'}),exportName('svg'));toast('已导出当前页 SVG（含本地字体）');}catch(e){toast('导出失败：'+e.message);}}
   async function exportPNG(){
     if(!result||!hasContent())return;
@@ -374,7 +462,13 @@
   $('#presets').onclick=presets;$('#shape-input').onclick=presets;$('#template-gallery').onclick=()=>location.href='styles.html';
   $('#undo').onclick=()=>history('undo');$('#redo').onclick=()=>history('redo');$('#library').onclick=e=>{e.preventDefault();showLibrary();};
   $('#print').onclick=()=>printDoc();$('#svg-export').onclick=exportSVG;$('#png-export').onclick=exportPNG;$('#show-all').onclick=()=>{all=!all;drawPreview();};
-  $('#preview').addEventListener('dblclick',e=>{const g=e.target.closest('[data-overlay]');if(g)editOverlay(state.overlays.find(x=>x.id===g.dataset.overlay));});
+  $('#preview').addEventListener('dblclick',e=>{
+    const part=e.target.closest('[data-part]')?.dataset.part;
+    if(part&&state.measuredEnglish){
+      const control=form.elements.namedItem(part);
+      if(control){control.focus();control.select?.();return;}
+    }
+    const g=e.target.closest('[data-overlay]');if(g)editOverlay(state.overlays.find(x=>x.id===g.dataset.overlay));});
   $('#preview').addEventListener('pointerdown',e=>{
     const g=e.target.closest('[data-overlay]');if(!g)return;const item=state.overlays.find(x=>x.id===g.dataset.overlay);if(!item)return;
     checkpoint();const svg=g.closest('svg'),rect=svg.getBoundingClientRect();drag={g,item,x:e.clientX,y:e.clientY,ox:N(item.x),oy:N(item.y),ratio:result.width/rect.width};g.setPointerCapture(e.pointerId);e.preventDefault();
