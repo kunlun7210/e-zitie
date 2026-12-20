@@ -104,7 +104,7 @@ function settings(x){
    if(id==='24786')Object.assign(s,{words:'横|一二三十土王|起笔稍顿，向右行笔，收笔轻按。\n竖|十干千中木下|行笔挺直，注意垂露和悬针的区别。',gc:'#333333',tc:'#b8b8b8',ppd:'12',t:'tzg'});
  }
  if(id==='17914')Object.assign(s,{ppd:'25-15-15-15',gc:'#13b061',tc:'#f9c1c1',n:11,gsize:'15-8',gzhjj:40,mh:2,kh:0,mzztjy:'0-0-0-1-0',pytype:'sh',cborder:'2-20-8',titlestr:'',headcont:'',gzyj:5,ljj:0});
- return s;
+ return window.MeasuredSheets?.defaults(x,s)||s;
 }
 window.StylePresets={settings,target,english};
 })();

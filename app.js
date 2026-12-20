@@ -52,6 +52,7 @@
   function normalize(s){
     if(!s||typeof s!=='object')throw Error('字帖文件格式错误');
     const d={...defaults(template),...s};
+    if(preset&&s.styleId&&!s.measuredChinese&&!s.planVersion&&!d.measuredEnglish)d.measuredChinese=false;
     if(preset&&StylePresets.english[preset.id]&&s.styleId&&!s.measuredEnglish&&s.layout){
       d.measuredEnglish=false; // Keep older .ezt files on their original layout.
     }
@@ -64,6 +65,7 @@
     return d;
   }
   let savedDefaults=auditMode?{}:read(defaultKey,{});
+  if(preset&&window.SheetPlans?.[preset.id]&&!savedDefaults.planVersion)savedDefaults={};
   if(preset&&StylePresets.english[preset.id]&&!savedDefaults.measuredEnglish)savedDefaults={};
   if(englishTemplate(template)&&!savedDefaults.englishLayoutVersion)delete savedDefaults.fonttype;
   state=normalize({...defaults(template),...savedDefaults});
@@ -71,6 +73,7 @@
   if(pending){try{const p=JSON.parse(pending);if(p.template===template.id){state=normalize(p.state);sessionStorage.removeItem('ezt-import');}}catch{}}
   function field(name,label,opts={}){
     let control='', value=state[name]??'';
+    if(state.measuredChinese&&opts.options&&!opts.options.some(o=>String(o[0])===String(value)))opts={...opts,options:[[value,String(value).trim()||'默认'],...opts.options]};
     if(opts.options)control=`<select name="${name}" aria-label="${E(label)}">${opts.options.map(o=>`<option value="${E(o[0])}" ${String(o[0])===String(value)?'selected':''}>${E(o[1])}</option>`).join('')}</select>`;
     else if(opts.type==='checkbox')control=`<input type="checkbox" name="${name}" aria-label="${E(label)}" ${value?'checked':''}>`;
     else control=`<input name="${name}" type="${opts.type||'text'}" aria-label="${E(label)}" value="${E(value)}" ${opts.min!==undefined?`min="${opts.min}"`:''} ${opts.max!==undefined?`max="${opts.max}"`:''} ${opts.step?`step="${opts.step}"`:''} ${opts.list?`list="${opts.list}"`:''}>`;
@@ -209,7 +212,7 @@
     $('#template-name').textContent=current?.title||template.title;
     $('#paper-tools').innerHTML=`<b>纸张</b>${field('pagesize','尺寸',{list:'page-sizes',help:'宽,高，单位毫米。支持自定义尺寸。'})}<datalist id="page-sizes">${[['210,297','A4纵'],['297,210','A4横'],['297,420','A3纵'],['420,297','A3横'],['148,210','A5纵'],['210,148','A5横'],['182,257','B5纵'],['195,270','16K纵']].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</datalist><button type="button" class="teal" id="add-image">加图</button><button type="button" class="teal" id="add-text">加字</button><button type="button" class="teal" id="add-grid">加格</button><button type="button" class="teal" id="add-qr" title="二维码">▦</button>${field('yzy','页中页',{options:[['1,1','不分页'],['1,2','横1竖2'],['2,1','横2竖1'],['2,2','横2竖2'],['2,3','横2竖3'],['3,1','横3竖1']]})}${field('showpageon','页码',{type:'number',min:0})}${field('cborder','边框',{help:'粗细-内距-圆角，数值单位为0.1毫米。0为无边框。'})}<button type="button" id="paper-more-btn" class="more-paper" title="纸张边距与背景">＋</button>`;
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米；一个数字代表四边相同。'})+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>'+field('yeshu','空纸页数',{type:'number',min:1,max:100});
-    $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米。'})+field('papercx','纸张出血',{help:'四边扩展尺寸，毫米；例如3或3-3-3-0。'})+field('yzyns','横向内缩',{type:'number',min:0,max:50})+field('yzynszx','纵向内缩',{type:'number',min:0,max:50})+field('secondfont','次字体',{class:'wide'})+field('toolbc','显示标尺',{type:'checkbox'})+(template.id==='kong'?field('yeshu','生成页数',{type:'number',min:1,max:100}):'')+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>';
+    $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米。'})+field('papercx','纸张出血',{help:'四边扩展尺寸，毫米；例如3或3-3-3-0。'})+field('yzyns','横向内缩',{type:'number',min:0,max:50,step:'any'})+field('yzynszx','纵向内缩',{type:'number',min:0,max:50})+field('secondfont','次字体',{class:'wide'})+field('toolbc','显示标尺',{type:'checkbox'})+(template.id==='kong'?field('yeshu','生成页数',{type:'number',min:1,max:100}):'')+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>';
     const splitControl=form.elements.namedItem('yzy');splitControl.insertAdjacentHTML('beforeend','<option value="1,3">横1竖3</option><option value="3,2">横3竖2</option>');splitControl.value=state.yzy;
     $('#grid-tools').innerHTML=`<b>格子</b>${field('gc','',{type:'color'})}${field('t','',{options:grids})}${field('gsize','大小',{help:'单位毫米，输入“自动”按每行格数计算。'})}${field('gzyj','圆角',{type:'number',min:0,max:50})}${field('bjtmd','透明度',{type:'number',min:0,max:100.9,step:'0.1'})}${field('fsize','字号',{type:'number',min:30,max:180})}<button type="button" id="combo" class="teal">组合格</button>`;
     $('#main-controls').innerHTML=[
@@ -238,6 +241,7 @@
     if(current&&state.exam)$('.hint').textContent='每行一道题，格式为 题型|内容。可选拼音、组词、填表、临写、诗句、方格、横线。用 @@ 分页。';
     if(current?.id==='24786')$('.hint').textContent='每行输入 笔画名称|例字|书写要点。每页并排两组。';
     if(current?.id==='47773')$('.hint').textContent='每行一组，词语间用空格分隔。可调整部首颜色和空行数量。';
+    if(state.planVersion===5&&window.SheetPlans?.[state.styleId])planTools();
     extraTools();
     for(const name of ['words','titlestr','headcont','footcont'])form.elements.namedItem(name).value=state[name];
     $('#template-select').innerHTML=TEMPLATES.map(t=>`<option value="${E(t.id)}" ${t.id===template.id?'selected':''}>${E(t.title)}</option>`).join('');
@@ -256,8 +260,39 @@
     refreshCount();overlayList();
   }
   function refreshCount(){ $('#word-count').textContent=englishTemplate(template)?`已输入 ${state.words.split('\n').filter(x=>x.trim()).length} 组内容`:`已输入 ${[...state.words].filter(c=>!/[\s@]/.test(c)).length} 个字符`; }
+  function planTools(){
+    const keys=window.MeasuredSheets.exams[state.styleId];
+    const bar=$('#style-info');
+    bar.insertAdjacentHTML('beforeend',' <button type="button" id="switch-plan"></button>');
+    const button=$('#switch-plan');
+    button.textContent=state.measuredChinese?'自由排版':'恢复实测版式';
+    button.onclick=()=>{checkpoint();state.measuredChinese=!state.measuredChinese;paintUI();renderNow();};
+    if(!state.measuredChinese)return;
+    const hints={9384:'第一段用于作文格，第二段用于横线练习。',43549:'每行输入 生字|译文|例句。',59454:'用空格分隔数字，或用括号包住两位数。',13489:'用空格分隔数字，每张纸练习三个数字。',16464:'每行输入 章节名|页码。',24395:'首行输入篇名，另起一行输入含错字的短文。',7793:'每页前八道为乘法，后六道为除法，一行一道题。',3382:'每行输入 生字「词语」，例如 春「春天」。',2669:'每行一个生字，例：春「春天 春风」。',23822:'每行一个表格行，用 | 分隔各列。',24786:'每行输入 笔画名称|例字|书写要点。每页并排两组。',47773:'每行一组，词语间用空格分隔。可更改部首颜色。'};
+    $('.hint').textContent=(keys?'每行输入 题型|内容。可用「分题编辑」分别修改各题。':hints[state.styleId]||'输入文字后自动更新预览。')+' 实测版式保留原有题区与格位，调整格数、行距等请切换到自由排版。';
+    if(state.titlestr)$('#main-controls').insertAdjacentHTML('beforeend',field('titleInk','标题颜色',{type:'color'}));
+    for(const key of ['n','gsize','gzhjj','ljj','interval','mh','kh','bshsl','mzztjy']){
+      if(key==='mh'&&state.styleId==='24786')continue;
+      const control=form.elements.namedItem(key);
+      if(!control)continue;
+      control.disabled=true;control.closest('label').title='切换到自由排版后调整';
+    }
+    if(!keys)return;
+    bar.insertAdjacentHTML('beforeend',' <button type="button" id="edit-sections">分题编辑</button>');
+    $('#edit-sections').onclick=()=>{
+      const values=state.words.split('@@')[0].split('\n');
+      showModal(state.words.includes('@@')?'分题编辑 · 第一页':'分题编辑','<div class="modal-grid">'+keys.map((k,i)=>dataInput('exam'+i,k,(values.find(row=>row.startsWith(k+'|'))??(values[i]?.includes('|')?'':values[i]||'')).replace(/^[^|]*\|/,''),'textarea',true)).join('')+'</div><div class="modal-actions"><button id="apply-exam">应用并预览</button></div>');
+      $('#apply-exam').onclick=()=>{
+        checkpoint();
+        const sections=state.words.split('@@');
+        sections[0]=keys.map((k,i)=>k+'|'+$('[data-key="exam'+i+'"]').value.replace(/\n/g,' ')).join('\n');
+        state.words=sections.join('@@');
+        $('#words').value=state.words;modal.close();refreshCount();renderNow();
+      };
+    };
+  }
   function sync(){
-    for(const el of form.elements){if(!el.name)continue;state[el.name]=el.type==='checkbox'?el.checked:el.value;}
+    for(const el of form.elements){if(!el.name||el.disabled)continue;state[el.name]=el.type==='checkbox'?el.checked:el.value;}
     refreshCount();
   }
   function checkpoint(){undo.push(JSON.stringify(state));if(undo.length>40)undo.shift();redo=[];}
@@ -281,7 +316,7 @@
   function drawPreview(){
     if(!result)return;
     $('#preview').classList.toggle('all-pages',all);
-    const sample=!state.measuredEnglish&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id);
+    const sample=!state.measuredEnglish&&!state.measuredChinese&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id);
     $('#preview').innerHTML=sample?`<img class="template-sample" src="${E(template.image)}" alt="${E(template.title)} 原版公开示例"><div class="sample-caption">原版公开示例；输入内容后显示本地生成结果。</div>`:all?result.sheets.join(''):result.sheets[page];
     $('#preview').classList.toggle('show-ruler',Boolean(state.toolbc));
     $('#page-controls').innerHTML=`<button type="button" id="prev-page" ${page===0?'disabled':''}>上一页</button><span>第 <input id="page-index" type="number" value="${page+1}" min="1" max="${result.sheets.length}" aria-label="预览页码"> / ${result.sheets.length} 页</span><button type="button" id="next-page" ${page===result.sheets.length-1?'disabled':''}>下一页</button>`;
@@ -419,7 +454,7 @@
     if(state.customFont)css+=`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`;
     return svg.replace(/<defs>[\s\S]*?<\/defs>/,`<defs><style>${css}</style></defs>`).replace(/<rect class="overlay-hit"[^>]*\/>/g,'');
   }
-  function hasContent(){if(!state.measuredEnglish&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id)){toast('请先输入字帖内容；当前图片是模板示例。');return false;}return true;}
+  function hasContent(){if(!state.measuredEnglish&&!state.measuredChinese&&!state.words.trim()&&!['kong','sjstklxt','sxlstklxt','ssjslxt','csfjsf','mryl'].includes(template.id)){toast('请先输入字帖内容；当前图片是模板示例。');return false;}return true;}
   async function exportSVG(){if(!result||!hasContent())return;try{const svg=await embedFonts(result.sheets[page]);download(new Blob([svg],{type:'image/svg+xml'}),exportName('svg'));toast('已导出当前页 SVG（含本地字体）');}catch(e){toast('导出失败：'+e.message);}}
   async function exportPNG(){
     if(!result||!hasContent())return;

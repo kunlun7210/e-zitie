@@ -59,7 +59,7 @@
     const size = Math.min(w,h)*.91*scale, gx=x+(w-size)/2, gy=y+(h-size)/2+num(s.wzsxpy)*25.4/96;
     if (cn.test(c) && !data && progress!==null) absent.add(c);
     const actualFont=window.LocalFonts?.fonts.get('LocalKai');
-    if(isDefault&&actualFont&&actualFont.charToGlyphIndex(c)&&progress===null&&!omit&&!s.bushoucolor?.trim()&&!s.colorstrokes?.trim()&&!num(s.xsszbs)&&['fill','outline','dashed'].includes(style)){
+    if((!s.measuredChinese||!data)&&isDefault&&actualFont&&actualFont.charToGlyphIndex(c)&&progress===null&&!omit&&!s.bushoucolor?.trim()&&!s.colorstrokes?.trim()&&!num(s.xsszbs)&&['fill','outline','dashed'].includes(style)){
       const fs=size/Math.max(1,[...c].length*.75),advance=actualFont.getAdvanceWidth(c,fs),p=actualFont.getPath(c,x+(w-advance)/2,gy+size*900/1024,fs);
       return `<path data-font="文鼎ＰＬ简中楷.woff" d="${p.toPathData(3)}" fill="${style==='fill'?esc(color):'none'}" ${style!=='fill'?`stroke="${esc(color)}" stroke-width=".15" ${style==='dashed'?'stroke-dasharray=".5 .4"':''}`:''}/>`;
     }
@@ -147,6 +147,7 @@
   }
   async function render(s,t) {
     s={...s};
+    const plan=s.measuredChinese&&window.SheetPlans?.[s.styleId];
     glyphIndex=0;
     s.pytype=({' ':'none',dz:'single',sh:'first',mh:'every'})[s.pytype]||s.pytype;
     s.bstype=({' ':'none',geziwmz:'only',geziauto:'gezi'})[s.bstype]||s.bstype;
@@ -159,7 +160,7 @@
     if(hanNeeded)await window.CharacterData?.ready();
     if(s.layout==='bilingual')await window.LocalFonts?.prepare({fonttype:'LocalKai'});
     if(!/^(en|danci)/.test(t.id)&&!s.sysfont&&['LocalKai','楷体',undefined].includes(s.fonttype))await window.LocalFonts?.prepare({fonttype:'LocalKai'});
-    if(['pinyin','pyzmss'].includes(t.id))await window.LocalFonts?.prepare({fonttype:'LocalPinyin'});
+    if(plan||['pinyin','pyzmss'].includes(t.id))await window.LocalFonts?.prepare({fonttype:'LocalPinyin'});
     absent=new Set();
     if(hanNeeded)await loadChars(s.words||'');
     if(hanNeeded&&window.ChineseLayout)await loadChars(window.ChineseLayout.tokens(s.words||'').join(''));
@@ -269,12 +270,15 @@
     function meta(c){const d=window.CharacterData?.info(c,s)||{};ensure(5+size);let parts=[c,d.py||d.pinyin||pinyinFor(c)];if(!s.xsxm||s.xsxm.includes('bhs'))parts.push(`${cache.get(c)?.strokes.length||d.strokes||'—'} 画`);if(s.xsxm?.includes('bs'))parts.push('部首：'+d.radical);if(s.xsxm?.includes('jg'))parts.push(d.structure);out+=text(parts.filter(Boolean).join('  '),m[3]+1,y+3.5,3,sample);y+=5;}
     function blankRows(k){for(let i=0;i<k;i++)row([]);}
     let fillLayout=null;
-    begin();
+    if(!plan)begin();
     const words=String(s.words||'');
     const isEnglish=/^(en|danci)/.test(id),isMath=['sjstklxt','sxlstklxt','ssjslxt','csfjsf'].includes(id);
     const isArticle=['wenzlx','wzlz','ybsf','wenzhxg','spwzzt','sptzgzt','pywz'].includes(id);
     const isStroke=['bishumlianxi','bushoulianxi','hskbishun'].includes(id)||['gezi','nogezi','only'].includes(s.bstype);
     const isLesson=['zdyszlx','pyzdyszlx','jdszt','diyszmb','sxydszt','ppbsszt','diyszt','szpyzcmx','szcylx','kkt','bhlzydewm'].includes(id);
+    if(plan){
+      logical=window.MeasuredSheets.render(s,t,{grid,glyph,path,text,cache,pinyin:pinyinFor,grouped,pageField,pattern,num,esc,width:cw,height:ch});
+    }else{
     const special=window.ChineseLayout?.build(s,t,{grid,glyph,text,path,cache,pinyin:pinyinFor,qrSvg,number:num,width:bw,size,pageHeight:contentBottom-startY});
     if(id==='fmmb'){
       out+=text(words||'我的练字本',cw/2,ch*.35,Math.min(bw/Math.max([...words].length,5),18),sample,'middle',s.sysfont||'LocalKai');
@@ -445,6 +449,7 @@
     }
     if(!isEnglish&&s.tcwy&&!['fmmb','pinyin','pyzmss','wzlz','wenzhxg'].includes(id)){while(y+size<=contentBottom){row([]);y+=gap;}}
     finish();
+    }
     const sheets=[];
     for(let i=0;i<logical.length;i+=cx*cy){
       let body='';
@@ -452,8 +457,8 @@
       if(shared&&s.tcwy&&fillLayout&&cx*cy>1){
         while(logical.length<i+cx*cy){begin();finish();}
       }
-      const colWidth=styled&&cx>1?cw-2*num(s.yzyns)/(cx-1):cw;
-      for(let j=0;j<cx*cy&&i+j<logical.length;j++)body+=`<g transform="translate(${bleed[3]+j%cx*colWidth+(styled&&cx>1?num(s.yzyns):0)},${bleed[0]+Math.floor(j/cx)*ch})">${logical[i+j]}</g>`;
+      const colWidth=(styled||plan)&&cx>1?cw-2*num(s.yzyns)/(cx-1):cw;
+      for(let j=0;j<cx*cy&&i+j<logical.length;j++)body+=`<g transform="translate(${bleed[3]+j%cx*colWidth+((styled||plan)&&cx>1?num(s.yzyns):0)},${bleed[0]+Math.floor(j/cx)*ch})">${logical[i+j]}</g>`;
       for(const e of s.overlays||[])if(!e.page||Number(e.page)===sheets.length+1)body+=overlay(e,s,W,H);
       sheets.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${paperW} ${paperH}" width="${paperW}mm" height="${paperH}mm" class="sheet" role="img" aria-label="${esc(t.title)} 第${sheets.length+1}页"><defs><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}.overlay{cursor:move}.overlay-hit{pointer-events:all}</style></defs><rect width="${paperW}" height="${paperH}" fill="white"/>${body}</svg>`);
     }
