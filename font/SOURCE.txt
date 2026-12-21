@@ -16,3 +16,5 @@ https://g.nqez.com/font/mgt.woff
 原站英文字体菜单注明“本站提供的英文字体仅供测试学习使用”。
 原站版权说明：https://g.nqez.com/html/copyright.html
 附加字体使用本机已安装字体或用户自行提供的字体文件。
+
+lesson-kai.woff 是由 tools/lesson-font.py 使用文鼎ＰＬ简中楷.woff 生成的首屏子集。原字体、字形和授权信息保留。

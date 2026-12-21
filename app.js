@@ -4,7 +4,8 @@
   const $ = s => document.querySelector(s), E=Worksheet.esc, N=Worksheet.num;
   const form=$('#form'), modal=$('#modal');
   const auditMode=new URLSearchParams(location.search).has('audit');
-  if(window.qrcode.stringToBytesFuncs['UTF-8'])window.qrcode.stringToBytes=window.qrcode.stringToBytesFuncs['UTF-8'];
+  const assets=window.SheetAssets;
+  try{await assets.ready;}catch(err){$('#preview').textContent=err.message;document.documentElement.dataset.ready='error';return;}
   const grids=[['tzg','田字格'],['mzg','米字格'],['jcg','交叉格'],['fg','方格'],['hgg','回宫格'],['mhg','米回格'],['thg','田回格'],['chg','长回宫'],['tch','田长回'],['mch','米长回'],['jgg','九宫格'],['shx','双横线'],['hxdwg','定位格'],['none','无格']];
   let template=TEMPLATES.find(t=>location.pathname.split('/').pop()===t.url)||TEMPLATES[0], state, result, page=0, all=false, version=0, timer, undo=[],redo=[],drag=null;
   const requestedStyle=new URLSearchParams(location.search).get('style');
@@ -350,9 +351,13 @@
       if(persist&&!auditMode){const draft={template:template.id,state:{...state}};store('ezt-draft',draft);}
       document.documentElement.dataset.ready='true';
       return r;
-    }catch(e){result=null;$('#render-note').textContent=e.message;toast(e.message);document.documentElement.dataset.ready='error';}
+    }catch(e){if(v!==version)return;result=null;$('#render-note').textContent=e.message;toast(e.message);document.documentElement.dataset.ready='error';}
   }
-  function schedule(){clearTimeout(timer);timer=setTimeout(renderNow,350);}
+  function schedule(){
+    ++version;
+    clearTimeout(timer);
+    timer=setTimeout(renderNow,englishTemplate(template)?80:350);
+  }
   function drawPreview(){
     if(!result)return;
     $('#preview').classList.toggle('all-pages',all);
@@ -399,7 +404,8 @@
     $('#clear-guides').onclick=()=>apply('');
     $('#apply-guides').onclick=()=>apply(['guide-color','guide-angle','guide-dash','guide-width','guide-space'].map(k=>modal.querySelector(`[data-key="${k}"]`).value).join(','));
   }
-  function pinyinDialog(){
+  async function pinyinDialog(){
+    try{await assets.need('pinyin');}catch(err){return toast(err.message);}
     const chars=[...new Set([...state.words].filter(c=>/[\u3400-\u9fff]/.test(c)))];
     showModal('校正拼音',`<p>可为多音字指定读音；这些标注只用于当前字帖。</p><div class="modal-grid">${chars.map(c=>`<label>${E(c)}<input data-char="${E(c)}" value="${E(state.pyOverrides?.[c]||pinyinPro.pinyin(c))}"></label>`).join('')}</div><div class="modal-actions"><button class="primary" id="apply-pinyin">保存</button></div>`);
     $('#apply-pinyin').onclick=()=>{checkpoint();state.pyOverrides=Object.fromEntries([...modal.querySelectorAll('[data-char]')].map(el=>[el.dataset.char,el.value]));modal.close();schedule();};
@@ -432,7 +438,8 @@
         modal.close();
       };
     };
-    $('#xlsx-out').onclick=()=>{
+    $('#xlsx-out').onclick=async()=>{
+      try{await assets.need('excel');}catch(err){return toast(err.message);}
       sync();const book=XLSX.utils.book_new(),rows=state.words.split('\n').map(line=>[line,...line.split('|')]);
       XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'字帖内容');
       const data=Object.entries(state.charData||{}).map(([c,d])=>[c,d.py,d.radical,d.structure,d.words,d.sentence,d.note,d.translation]);
@@ -465,6 +472,8 @@
         await Worksheet.loadChars(c);if(key!==seq||!canvas.isConnected)return;
         const paths=Worksheet.cache.get(c)?.strokes;if(!paths){ctx.clearRect(0,0,400,400);return toast('字库暂无该字笔顺');}
         if(save){
+          await assets.need('gif');
+          if(key!==seq||!canvas.isConnected)return;
           const gif=gifenc.GIFEncoder();
           for(let i=0;i<=paths.length;i++){frame(paths,i);const rgba=ctx.getImageData(0,0,400,400).data,palette=gifenc.quantize(rgba,64);gif.writeFrame(gifenc.applyPalette(rgba,palette),400,400,{palette,delay:i===paths.length?delay*3:delay,repeat:0});}
           gif.finish();download(new Blob([gif.bytes()],{type:'image/gif'}),c+'-笔顺.gif');return;
@@ -479,6 +488,11 @@
   function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}
   function exportName(ext){return (state.titlestr?.split('@@')[0]||STYLES.find(x=>x.id===state.styleId)?.title||template.title).replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;}
   function saveFile(){sync();const data={format:'ezt-local',version:1,template:template.id,savedAt:new Date().toISOString(),state};download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),exportName('ezt'));let library=read('ezt-library',[]);library=library.filter(x=>x.name!==exportName('ezt'));library.unshift({...data,name:exportName('ezt')});store('ezt-library',library);toast('已下载本地字帖文件');}
+  async function readWorksheet(file){
+    // Legacy compressed sheets may use defaults from a different template.
+    await assets.need('plans','sheets');
+    return EztFiles.read(file);
+  }
   function loadDocument(data){
     if(!data||typeof data!=='object')throw Error('文件内容不是有效字帖');
     const target=TEMPLATES.find(x=>x.id===(data.template||data.mobanfile));
@@ -489,23 +503,25 @@
     const f=e.target.files[0];e.target.value='';if(!f)return;
     try{
       if(/\.(xlsx?|csv)$/i.test(f.name)){
+        await assets.need('excel');
         if(!window.XLSX)throw Error('本地表格库未加载');
         const wb=XLSX.read(await f.arrayBuffer(),{type:'array',...(/\.csv$/i.test(f.name)?{codepage:65001}:{})}),sheet=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
         const merge=state.measuredEnglish&&['word','split','parts','examples','bilingual'].includes(state.layout);
         showModal('导入表格内容',`<p>${E(f.name)} · ${rows.length} 行，选择要导入的列（从 1 开始）。</p><label>列号 <input id="import-column" type="number" min="1" value="1" style="width:80px"></label><label> <input id="skip-heading" type="checkbox"> 跳过首行</label>${merge?'<p><label><input id="import-many" type="checkbox"> 从所选列开始合并后续各列，用 | 分隔</label></p>':''}<pre style="max-height:200px;overflow:auto;white-space:pre-wrap">${E(rows.slice(0,8).map(r=>r.join(' | ')).join('\n'))}</pre><div class="modal-actions"><button class="primary" id="apply-import">导入内容</button></div>`);
         $('#apply-import').onclick=()=>{const c=Math.round(N($('#import-column').value,1,1))-1;checkpoint();state.words=rows.slice($('#skip-heading').checked?1:0).map(r=>$('#import-many')?.checked?r.slice(c).join('|').replace(/\|+$/,''):r[c]??'').join('\n');$('#words').value=state.words;modal.close();refreshCount();schedule();};
       }else if(/\.txt$/i.test(f.name)){checkpoint();state.words=await f.text();$('#words').value=state.words;refreshCount();schedule();}
-      else loadDocument(await EztFiles.read(f));
+      else loadDocument(await readWorksheet(f));
     }catch(err){toast('打开失败：'+err.message);}
   };
   async function embedFonts(svg){
-    const kai=await fetch('font/文鼎ＰＬ简中楷.woff').then(r=>r.blob()).then(readDataURL);
-    const py=await fetch('font/HwyPinyin.woff').then(r=>r.blob()).then(readDataURL);
+    const request=typeof window!=='undefined'&&window.SheetAssets?window.SheetAssets.asset:fetch;
+    const [kai,py]=await Promise.all(['文鼎ＰＬ简中楷.woff','HwyPinyin.woff'].map(file=>
+      request('font/'+file).then(r=>r.blob()).then(readDataURL)));
     let css=`@font-face{font-family:LocalKai;src:url('${kai}')}@font-face{font-family:LocalPinyin;src:url('${py}')}`;
     for(const [file] of LocalFonts.entries){
       const family=LocalFonts.family(file);
       if(!svg.includes('font-family="'+family+'"'))continue;
-      const data=await fetch('font/'+encodeURIComponent(file)).then(r=>{
+      const data=await request('font/'+encodeURIComponent(file)).then(r=>{
         if(!r.ok)throw Error('无法加载英文字体 '+file);
         return r.blob();
       }).then(readDataURL);
@@ -587,7 +603,7 @@
   });
   $('#preview').addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.x)*drag.ratio,dy=(e.clientY-drag.y)*drag.ratio;drag.item.x=Math.round((drag.ox+dx)*10)/10;drag.item.y=Math.round((drag.oy+dy)*10)/10;drag.g.setAttribute('transform',`translate(${dx},${dy})`);});
   $('#preview').addEventListener('pointerup',()=>{if(drag){drag=null;schedule();}});
-  $('#words').addEventListener('dragover',e=>e.preventDefault());$('#words').addEventListener('drop',async e=>{if(e.dataTransfer.files.length){e.preventDefault();try{loadDocument(await EztFiles.read(e.dataTransfer.files[0]));}catch(err){toast('打开失败：'+err.message);}}});
+  $('#words').addEventListener('dragover',e=>e.preventDefault());$('#words').addEventListener('drop',async e=>{if(e.dataTransfer.files.length){e.preventDefault();try{loadDocument(await readWorksheet(e.dataTransfer.files[0]));}catch(err){toast('打开失败：'+err.message);}}});
   paintUI();await renderNow(false);if(location.hash==='#library')showLibrary();
   window.LocalApp={get state(){return state;},get result(){return result;},get template(){return template;},defaults,render:renderNow,loadDocument,saveFile,capabilities:{english:[...englishKeys],chinese:[...chineseKeys]}};
   if(auditMode)window.LocalApp.testApply=async patch=>{state=normalize({...state,...patch});paintUI();return renderNow(false);};

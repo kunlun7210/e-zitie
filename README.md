@@ -6,6 +6,8 @@
 
 [中英词练习](zitie-ensxsg.html?style=18320) 可编辑成对的中文和英文，显示笔画数、部首、结构及笔顺。[听写纸](zitie-endldc.html?style=25295) 的单词区和句子区独立续页，输入 □小标题 或 □8,小标题 可插入默认高度或 8 毫米高的标题行。汉译英样式只输入中文会保留空白，输入 book书本 可同时印出英文。
 
+英文预览在停止输入约 80 毫秒后更新。中英词练习的默认样例使用原字体的字形子集，输入其他汉字时自动加载完整字库。浏览器缓存随站点提供的字体、字典和笔顺文件。
+
 实测版式使用独立编写的示例和本机字体。题区容量固定，较长内容请用 @@ 分页，打印前请核对末尾。组合装饰、例句、笔形和个别控件仍有差异。
 
 58 个汉字、拼音、数字和英文练习模板。选择模板后输入内容，可打印或导出 SVG 和 PNG。字帖在浏览器中生成，建议下载 .ezt 文件备份。
@@ -14,7 +16,7 @@
 
 压缩兼容使用 [LZ-String](vendor/lz-string-LICENSE)（pieroxy，MIT），增加了解压长度限制。
 
-此目录可直接部署到 GitHub Pages。使用 main 分支根目录发布。修改 editor.html 时请同步更新 58 个 zitie-*.html 入口。
+此目录可直接部署到 GitHub Pages。使用 main 分支根目录发布。修改 editor.html、templates.js 或中英词练习样例后，运行 node tools/compact.cjs 生成入口、模板索引和笔顺文件。样例用字改变时，用装有 FontTools 的 Python 运行 tools/lesson-font.py 重建字形子集。运行 node tools/check-compact.cjs 检查一致性。更换字体或数据时同步更新 resources.js 内的缓存版本和编辑页中对应的脚本版本。
 
 本地预览可在目录中运行 python3 -m http.server 8847 --bind 127.0.0.1 后访问 http://127.0.0.1:8847/ 。
 

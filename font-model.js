@@ -11,9 +11,27 @@
     const key=s.sysfont||(s.fonttype||'HengShuiTi1.woff');
     if(fonts.has(key))return fonts.get(key);
     if(pending.has(key))return pending.get(key);
-    let url=s.customFont?.name===key?s.customFont.data:key==='LocalPinyin'?'font/HwyPinyin.woff':(key==='LocalKai'||key==='楷体')?'font/'+encodeURIComponent('文鼎ＰＬ简中楷.woff'):entries.some(x=>x[0]===key)?'font/'+encodeURIComponent(key):'';
+    let url=s.customFont?.name===key?s.customFont.data:key==='LessonKai'?'font/lesson-kai.woff':key==='LocalPinyin'?'font/HwyPinyin.woff':(key==='LocalKai'||key==='楷体')?'font/'+encodeURIComponent('文鼎ＰＬ简中楷.woff'):entries.some(x=>x[0]===key)?'font/'+encodeURIComponent(key):'';
     if(!url)return null;
-    const promise=(async()=>{const r=await fetch(url);if(!r.ok)throw Error('字体加载失败：'+key);let font;try{font=window.opentype.parse(await r.arrayBuffer());}catch(error){if(s.customFont?.name!==key)throw error;font=null;}fonts.set(key,font);return font;})();
+    const promise=(async()=>{
+      const r=await (window.SheetAssets?.asset||fetch)(url);
+      if(!r.ok)throw Error('字体加载失败：'+key);
+      const bytes=await r.arrayBuffer();
+      let font;
+      try{font=window.opentype.parse(bytes);}
+      catch(error){if(s.customFont?.name!==key)throw error;font=null;}
+      // The same WOFF can serve the layout engine and the browser without a second request.
+      if(window.SheetAssets&&typeof FontFace!=='undefined'&&!s.customFont){
+        const name=key==='LessonKai'||key==='楷体'?'LocalKai':family(key);
+        try{
+          const range=key==='LessonKai'?{unicodeRange:'U+0030-0039,U+753B'}:{};
+          const face=await new FontFace(name,bytes,range).load();
+          document.fonts.add(face);
+        }catch{/* Keep the original CSS font source as a fallback. */}
+      }
+      fonts.set(key,font);
+      return font;
+    })();
     pending.set(key,promise);
     try{return await promise;}finally{pending.delete(key);}
   }

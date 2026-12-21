@@ -9,12 +9,29 @@
   const cache = new Map();
   let absent = new Set();
   let glyphIndex=0;
-  async function loadChars(words) {
-    const chars = [...new Set([...words].filter(c => cn.test(c)))].filter(c => !cache.has(c));
-    for (let i = 0; i < chars.length; i += 24) {
-      await Promise.all(chars.slice(i, i + 24).map(async c => {
-        try { const r = await fetch('data/hanzi/' + encodeURIComponent(c) + '.json'); if (!r.ok) throw Error(); cache.set(c, await r.json()); }
-        catch { cache.set(c, null); }
+  const loading=new Map();
+  const sampleChars=window.LessonCharacters||'您好请坐谢不客气对起';
+  async function loadChars(words,pack=false){
+    const chars=[...new Set([...words].filter(c=>cn.test(c)))].filter(c=>!cache.has(c));
+    const read=window.SheetAssets?.asset||fetch;
+    if(pack&&chars.filter(c=>sampleChars.includes(c)).length>=2){
+      try{
+        const rows=await (await read('data/lesson-strokes.json')).json();
+        for(const c of sampleChars)if(rows[c]?.strokes)cache.set(c,rows[c]);
+      }catch{/* Individual stroke files remain available in older offline packages. */}
+    }
+    const rest=chars.filter(c=>!cache.has(c));
+    for(let i=0;i<rest.length;i+=24){
+      await Promise.all(rest.slice(i,i+24).map(c=>{
+        if(!loading.has(c)){
+          const job=read('data/hanzi/'+encodeURIComponent(c)+'.json')
+            .then(r=>{if(!r.ok)throw Error();return r.json();})
+            .then(data=>cache.set(c,data))
+            .catch(()=>{/* Fall back to a font now and retry on the next edit. */})
+            .finally(()=>loading.delete(c));
+          loading.set(c,job);
+        }
+        return loading.get(c);
       }));
     }
   }
@@ -75,7 +92,7 @@
     const scale = num(s.fsize,100,30,180)/100;
     const size = Math.min(w,h)*.91*scale, gx=x+(w-size)/2, gy=y+(h-size)/2+num(s.wzsxpy)*25.4/96;
     if (cn.test(c) && !data && progress!==null) absent.add(c);
-    const actualFont=window.LocalFonts?.fonts.get('LocalKai');
+    const actualFont=window.LocalFonts?.fonts.get('LocalKai')||(s.layout==='bilingual'&&window.LocalFonts?.fonts.get('LessonKai'));
     if((!s.measuredChinese||!data)&&isDefault&&actualFont&&actualFont.charToGlyphIndex(c)&&progress===null&&!omit&&!s.bushoucolor?.trim()&&!s.colorstrokes?.trim()&&!num(s.xsszbs)&&['fill','outline','dashed'].includes(style)){
       const fs=size/Math.max(1,[...c].length*.75),advance=actualFont.getAdvanceWidth(c,fs),p=actualFont.getPath(c,x+(w-advance)/2,gy+size*900/1024,fs);
       return `<path data-font="文鼎ＰＬ简中楷.woff" d="${p.toPathData(3)}" fill="${style==='fill'?esc(color):'none'}" ${style!=='fill'?`stroke="${esc(color)}" stroke-width=".15" ${style==='dashed'?'stroke-dasharray=".5 .4"':''}`:''}/>`;
@@ -168,8 +185,15 @@
   }
   async function render(s,t) {
     s={...s};
+    const assets=window.SheetAssets,english=/^(en|danci)/.test(t.id),mixed=s.layout==='bilingual';
+    if(assets){
+      // Mixed print jobs and imported files need the modules of each added sheet.
+      const modules=[english?assets.need('english'):assets.chinese()];
+      if(mixed)modules.push(assets.need('pinyin','dictionary'));
+      if(t.id==='bhlzydewm'||(t.id==='kpyxz'&&s.showdaewm)||s.overlays?.some(x=>x.type==='qr'))modules.push(assets.need('qr'));
+      await Promise.all(modules);
+    }
     const plan=s.measuredChinese&&window.SheetPlans?.[s.styleId];
-    glyphIndex=0;
     s.pytype=({' ':'none',dz:'single',sh:'first',mh:'every'})[s.pytype]||s.pytype;
     s.bstype=({' ':'none',geziwmz:'only',geziauto:'gezi'})[s.bstype]||s.bstype;
     const styles={' ':'fill',kxz:'outline',kxxx:'dashed',xxx:'thin','xxx30 30':'line','xxx50 60':'line','xxx0 70':'dots','cxx20 30':'line',ydx:'dots',twl:'erase',twl1:'lightErase'};
@@ -177,15 +201,26 @@
     if(s.pygxs&&(!s.pytype||s.pytype==='none'))s.pytype='first';
     if(s.bsxs&&(!s.bstype||s.bstype==='none'))s.bstype='nogezi';
     if(s.jjccysf){s.mathOp=({'+':'+','-':'−','+-':'mixed','×':'×','÷':'÷','×÷':'muldiv'})[s.jjccysf]||'+';s.mathCols=s.yhjt||s.mathCols;s.problemCount=s.scts||(num(s.myhs,10)*num(s.yhjt,3)*num(s.yeshu,1));}
-    const hanNeeded=!/^(en|danci)/.test(t.id)||s.layout==='bilingual';
-    if(s.measuredEnglish)await window.LocalFonts?.prepare(s);
-    if(hanNeeded)await window.CharacterData?.ready();
-    if(s.layout==='bilingual')await window.LocalFonts?.prepare({fonttype:'LocalKai'});
-    if(!/^(en|danci)/.test(t.id)&&!s.sysfont&&['LocalKai','楷体',undefined].includes(s.fonttype))await window.LocalFonts?.prepare({fonttype:'LocalKai'});
-    if(plan||['pinyin','pyzmss'].includes(t.id))await window.LocalFonts?.prepare({fonttype:'LocalPinyin'});
+    const jobs=[],wordsToLoad=s.words||'';
+    if(english||s.measuredEnglish)jobs.push(window.LocalFonts?.prepare(s));
+    if(!english||mixed){
+      const extra=!english&&window.ChineseLayout?window.ChineseLayout.tokens(wordsToLoad).join(''):'';
+      jobs.push(loadChars(wordsToLoad+extra,!!assets&&mixed));
+      if(!english||/bs|jg/.test(s.xsxm||'')||s.bushoucolor?.trim())jobs.push(window.CharacterData?.ready());
+    }
+    if(mixed){
+      // Only the first lesson and its stroke counts fit in the small font.
+      const short=assets&&s.measuredEnglish&&!/bs|jg/.test(s.xsxm||'')&&
+        [...wordsToLoad].every(c=>c.charCodeAt(0)<128||sampleChars.includes(c));
+      jobs.push(window.LocalFonts.prepare({fonttype:short?'LessonKai':'LocalKai'})
+        .catch(err=>{if(!short)throw err;return window.LocalFonts.prepare({fonttype:'LocalKai'});}));
+    }else if(!english&&!s.sysfont&&['LocalKai','楷体',undefined].includes(s.fonttype)){
+      jobs.push(window.LocalFonts?.prepare({fonttype:'LocalKai'}));
+    }
+    if(plan||['pinyin','pyzmss'].includes(t.id))jobs.push(window.LocalFonts?.prepare({fonttype:'LocalPinyin'}));
+    await Promise.all(jobs);
     absent=new Set();
-    if(hanNeeded)await loadChars(s.words||'');
-    if(hanNeeded&&window.ChineseLayout)await loadChars(window.ChineseLayout.tokens(s.words||'').join(''));
+    glyphIndex=0;
     const [W,H] = String(s.pagesize||'210,297').split(',').map((x,i)=>num(x,i?297:210,50,1200));
     const bleed=margins(s.papercx||'0'),paperW=W+bleed[1]+bleed[3],paperH=H+bleed[0]+bleed[2];
     const [cx,cy] = String(s.yzy||'1,1').split(',').map(x=>Math.round(num(x,1,1,4)));
