@@ -57,7 +57,7 @@
     if(!value)return '';
     const fs=number(s.hzfsize,18,6,80)*PX;
     const fit=Math.min(fs,(w-2*g.inset)/Math.max(1,Array.from(value).length));
-    return `<text class="english-translation" x="${x+g.inset}" y="${y+fs*.85+2*PX}" font-family="LocalKai,Songti SC,serif" font-size="${Math.max(.1,fit)}" fill="${esc(s.cncolor||'#222')}">${esc(value)}</text>`;
+    return `<text class="english-translation" x="${x+g.inset}" y="${y+fs*.85+2*PX}" font-family="${s.measuredEnglish?'PingFang SC,Microsoft YaHei,sans-serif':'LocalKai,Songti SC,serif'}" font-size="${Math.max(.1,fit)}" fill="${esc(s.cncolor||(s.measuredEnglish?'#000':'#222'))}">${esc(value)}</text>`;
   }
   function wrap(value,max,size,s){
     const lines=[];let current='';
@@ -91,15 +91,18 @@
     // The reference lays out tenths of a CSS pixel on a 1/64 px grid.
     const tenth=v=>Math.floor(Math.round(number(v,0,0,1000)/PX)*6.4)/64*PX;
     const gap=tenth(s.gzhjj),within=tenth(String(s.gzhjj).split('-')[1]);
+    const sans='PingFang SC,Microsoft YaHei,Arial,sans-serif';
     const h=g.rowHeight,fs=number(s.hzfsize,18,6,80)*PX,desc=fs+4*PX;
     const cols=number(s.yhjgz,1,1,30)|0,space=number(s.zkljj,20,0,500)/10;
     const slot=(width-space*(cols-1))/cols,indent=g.inset;
     const copies=number(s.mzcs,3,0,200)|0,traceRows=number(s.mh,1,0,30)|0,empty=number(s.kh,0,0,20)|0;
     const colGap=Math.round(number(s.cgjj,10,0,100)/PX)*PX,P=(v)=>v*PX;
-    if(mode==='plain'||mode==='guide')g={...g,offset:g.offset-P(.95)};
-    const label=(v,x,y,w,size=fs,color='#111',center=false,font='LocalKai,serif')=>{
+    if(mode==='plain'||mode==='guide')g={...g,offset:g.offset-P(.65)};
+    if(id==='37989')g={...g,offset:g.offset+P(.3)};
+    const label=(v,x,y,w,size=fs,color='#111',center=false,font=sans)=>{
       if(!v||w<=0)return '';
-      const units=Array.from(v).reduce((sum,c)=>sum+(/[^\x00-\xff]/.test(c)?1:.57),0);
+      const phonetic=font.startsWith('Times New Roman');
+      const units=Array.from(v).reduce((sum,c)=>sum+(phonetic?(/[iɪlɹˈˌ:.ː/ ]/.test(c)?.28:.51):/[^\x00-\xff]/.test(c)?1:.57),0);
       const fit=Math.min(size,w/Math.max(1,units));
       return '<text xml:space="preserve" x="'+(x+(center?w/2:0))+'" y="'+y+'" text-anchor="'+(center?'middle':'start')+'" font-family="'+esc(font)+'" font-size="'+fit+'" fill="'+esc(color)+'">'+esc(v)+'</text>';
     };
@@ -150,7 +153,7 @@
       const height=Math.max(rh,h+noteHeight);
       const group=[row(height,(x,y)=>{
         const rx=x+box+between-(single?P(.5):0);
-        x+=single?P(.5):P(1.5);
+        x+=single?P(.5):P(1);
         let out=ruling(x,y,left,s,g,true);
         if(!single)out+=line('M'+x+','+y+'h'+left+'v'+height+'h-'+left+'Z',s.gc,g.outer||.18);
         if(parts.length>1){
@@ -163,8 +166,8 @@
           out+=label(translation,rx+pad,y+h+fs,right-2*pad);
         }else{
           const remaining=height-h;
-          out+=label(sound,x+1,y+h+remaining*.40,left-2,P(18),s.phoneticColor||s.gc,true,'Times New Roman,serif');
-          out+=label(translation,x+1,y+h+remaining*.85,left-2,fs,'#111',true);
+          out+=label(sound,x+1,y+h+remaining*(id==='59975'?.40:.39),left-2,P(18),s.phoneticColor||s.gc,true,'Times New Roman,serif');
+          out+=label(translation,x+1,y+h+remaining*.85+P(id==='59975'?.75:0),left-2,fs,'#111',true);
         }
         const step=Math.max(wordW+colGap,P(Math.round(number(pitch,0)/10/PX)),.2);
         for(let r=0;r<lines;r++){
@@ -182,7 +185,7 @@
         const lines=wrap(pair.en,width-2*pad,g.size,s);
         lines.forEach((val,k)=>{
           const translation=k===lines.length-1?tr:'';
-          group.push(row(h+(translation&&!s.smwznoheight?desc:0),(x,y)=>ruling(x,y,width,s,g)+write(val,x+pad,y,width-2*pad,pen)+label(translation,x+pad,y+h+fs,width-2*pad),within));
+          group.push(row(h+(translation&&!s.smwznoheight?desc:0),(x,y)=>ruling(x,y,width,s,g)+write(val,x+pad,y,width-2*pad,pen)+label(translation,x+pad+P(4),y+h+fs,width-2*pad-P(4)),within));
         });
       }
       bundle(group);
@@ -190,7 +193,7 @@
     function mixed(v){
       const p=read(v),values=v.split('|'),paired=values.length>1&&(!values[0]||/[\u3400-\u9fff]/.test(values[0]));
       const cn=paired?values[0]:p.cn,en=paired?values[1]:p.en;
-      const chars=[...cn],n=Math.max(chars.length,number(s.n,12,2,40)|0),cell=Math.min((width-2.15)/n,number(s.gsize,15)),offset=(width-cell*n)/2;
+      const chars=[...cn],unique=[...new Set(chars)],n=Math.max(chars.length,number(s.n,12,2,40)|0),cell=Math.min((width-2.15)/n,number(s.gsize,15)),offset=(width-cell*n)/2;
       const py=s.pytype!=='none'&&s.pytype!==' ',ph=py?cell/2:0,top=ph+cell;
       const eg=geometry({...s,gsize:12}),practiceRows=traceRows+empty;
       const extraPinyin=py&&(s.pytype==='every'||s.pytype==='first');
@@ -199,7 +202,7 @@
       blocks.push(row(end+eg.rowHeight,(x,y)=>{
         let out='';x+=offset;
         const han={...s,sysfont:'',fonttype:'LocalKai',fsize:number(s.fsize,100)*.91};
-        y-=P(3);
+        y-=P(2.9);
         out+=line('M'+x+','+y+'h'+cell*n+'v'+top+'h-'+cell*n+'Z',s.gc,.18);
         const readings=cn&&py?window.pinyinPro.pinyin(cn).split(' '):[];
         chars.forEach((v,i)=>{
@@ -208,13 +211,13 @@
           out+=env.grid(xx,y+ph,cell,cell,s.t,s)+env.glyph(v,xx,y+ph,cell,cell,ink,han);
           const count=window.Worksheet.cache.get(v)?.strokes?.length;
           if(!count||n<=chars.length+1||chars.indexOf(v)!==i)return;
-          const lineHeight=top/chars.length,b=Math.min(lineHeight*.85,(n-chars.length-1)*cell/count,6.4),yy=y+lineHeight*i;
+          const lineHeight=top/unique.length,b=Math.min(lineHeight*.85,(n-chars.length-1)*cell/count,6.4),yy=y+lineHeight*unique.indexOf(v);
           const info=window.CharacterData?.info(v,s)||{},show=s.xsxm??'bhs',meta=[];
           if(show.includes('bhs')&&s.showCount!==false)meta.push(count+'画');
           if(show.includes('bs')&&info.radical)meta.push(info.radical);
           if(show.includes('jg')&&info.structure)meta.push(info.structure.replace('结构',''));
           const metaHeight=lineHeight/Math.max(1,meta.length);
-          meta.forEach((str,index)=>{out+=label(str,x+chars.length*cell,yy+metaHeight*(index+.64),cell,Math.min(4.2,metaHeight*.8),ink,true);});
+          meta.forEach((str,index)=>{out+=label(str,x+chars.length*cell,yy+metaHeight*(index+.5)+Math.min(1.15,metaHeight*.21),cell,Math.min(4.2,metaHeight*.8),ink,true,'LocalKai,serif');});
           if(!s.bsxs)return;
           for(let j=0;j<count;j++)out+=env.glyph(v,x+(chars.length+1)*cell+b*j,yy+(lineHeight-b)/2,b,b,ink,han,j+1,true);
         });
@@ -235,7 +238,7 @@
           }
           yy+=cell+(withPy?ph:0);
         }
-        y+=P(3);
+        y+=P(2.9);
         out+='<g data-part="english-region">'+ruling(x,y+end,cell*n,s,eg);
         if(!en)return out+'</g>';
         const tw=F.measure(en,eg.size,s);
@@ -245,6 +248,7 @@
         }return out+'</g>';
       },1.4));
     }
+    let noteContext;
     function wordRow(v){
       const {en,cn,fields}=read(v),isAlpha=mode==='letters',isParts=mode==='parts',above=s.smwzwz==='sf';
       const fixed=number(s.zckd,0)/10,center=!!(fixed&&s.dwxys),offset=center?0:indent,tw=measure(en);
@@ -257,7 +261,7 @@
       const lines=Math.min(Math.max(1,traceRows),Math.max(1,Math.ceil(total/per)));
       const group=[];
       for(let j=0;j<lines;j++){
-        const labelText=j?'':cn,extra=labelText&&!s.smwznoheight?desc:0;
+        const labelText=j?'':cn,extra=labelText&&!s.smwznoheight?(isParts?P(22):desc):0;
         group.push(row(h+extra,(x,y)=>{
           const yy=y+(above?extra:0);
           let out=ruling(x,yy,width,s,g);
@@ -268,10 +272,21 @@
             out+=write(en,x+xx,yy,limit,kind==='l'?ink:pen,center);
           }
           if(isParts&&fields.length&&!j){
-            const unit=v=>[...v].reduce((n,c)=>n+(/[\u3400-\u9fff]/.test(c)?1:.52),0);
-            const widths=fields.map((v,i)=>unit(v)*P(i?16:18)+P(10)),ratio=Math.min(1,(width-indent)/widths.reduce((a,b)=>a+b,0));
-            let xx=x+indent;
-            fields.forEach((v,i)=>{out+=label(v,xx,yy+h+P(18),widths[i]*ratio,P(i?16:18)*ratio,['#ca0915','#000000','#1c76cc','#4aad7c'][i%4],false,'Cambria,LocalKai,serif');xx+=widths[i]*ratio;});
+            // Place each note from the actual advance of the preceding run.
+            const rows=fields.filter(Boolean),font='Cambria,PingFang SC,Arial,sans-serif';
+            const spans=rows.map((value,i)=>'<tspan dx="'+P(i?10:0)+'" font-size="'+P(i?16:18)+'" fill="'+['#ca0915','#000000','#1c76cc','#4aad7c'][i%4]+'">'+esc(value)+'</tspan>').join('');
+            const approx=rows.reduce((sum,v,i)=>sum+P((i?10:0)+Array.from(v).reduce((n,c)=>n+(/[\u3000-\u9fff，；]/.test(c)?1:/[ ;:.,ilɪː]/.test(c)?.29:.54),0)*(i?16:18)),0);
+            let noteWidth=approx;
+            if(typeof document!=='undefined'){
+              const ctx=noteContext??=document.createElement('canvas').getContext('2d');
+              if(ctx)noteWidth=rows.reduce((sum,v,i)=>{
+                ctx.font=(i?16:18)+'px '+font;
+                return sum+P((i?10:0)+ctx.measureText(v).width);
+              },0);
+            }
+            const fit=Math.min(1,(width-2*indent)/Math.max(.1,noteWidth));
+            const baseline=above?yy-P(4):yy+h+P(18);
+            out+='<text transform="translate('+(x+indent)+' '+baseline+') scale('+Math.max(.01,fit)+')" xml:space="preserve" font-family="'+font+'">'+spans+'</text>';
           }else if(labelText)out+=description(labelText,x,above?yy-desc:yy+h,width,s,g);
           return out;
         },within||gap));
@@ -293,8 +308,8 @@
           const {en='',cn=''}=items[j]||{},xx=x+j*(cell+space),yy=y+(s.smwzwz==='sf'?extra:0);
           out+=ruling(xx,yy,cell,s,g);
           if(side){
-            const dx=Math.min(id==='32950'?P(110):P(135),j?space:xx);
-            out+=label(cn,xx-dx,yy+(h+fs*.69)/2,dx-P(3),fs,'#000',false,'PingFang SC,sans-serif');
+            const dx=Math.min(id==='32950'?P(110):P(127),j?space:xx);
+            out+=label(cn,xx-dx,yy+(h+fs*.69)/2+P(.45),dx-P(3),fs,'#000',false,'PingFang SC,sans-serif');
             if(!en)continue;
             if(id==='32950'){
               const fixed=number(s.zckd)/10,center=!!(fixed&&s.dwxys),pad=center?0:indent;
@@ -367,7 +382,7 @@
           let out=sections.draw(x,y);
           const top=origin;
           out+='<g data-part="sentence-region">';
-          out+='<g data-part="wordCaption">'+label(s.wordCaption,x,y-3,width,4.6,ink)+'</g><g data-part="sentenceCaption">'+label(s.sentenceCaption,x,y+top-2,width,4.6,ink)+'</g>';
+          out+='<g data-part="wordCaption">'+label(s.wordCaption,x+(right?P(2):0),y-P(right?12:15),width,P(18),'#555')+'</g><g data-part="sentenceCaption">'+label(s.sentenceCaption,x,y+top-P(5),width,P(18),'#555')+'</g>';
           return out+answers.draw(x,y+top)+'</g>';
         },0));
         if(!sections.more&&!answers.more)break;
@@ -390,14 +405,14 @@
       for(let index=0;index<pages;index++){
         if(index)blocks.push({break:true});
         blocks.push(row(reserve+rowsPerPage*pitch-gap,(x,y)=>{
-          const caption=(value,at)=>label(value,x,at+P(16),width,P(18),s.gc,false,'Arial,PingFang SC,sans-serif');
+          const caption=(value,at)=>label(value,x,at+P(17),width,P(18),s.gc,false,'Arial,PingFang SC,sans-serif');
           let out=caption(title,y);
           for(let j=0;j<topRows;j++){
             const start=(index*topRows+j)*cols;
             out+=columnRow(words.slice(start,start+cols)).draw(x,y+head+j*pitch);
           }
           const split=y+head+topRows*pitch;
-          out+='<g data-part="sentence-region">'+caption(sub,split);
+          out+='<g data-part="sentence-region">'+caption(sub,split+P(6.8));
           for(let j=0;j<bottomRows;j++){
             const item=items[index*bottomRows+j];
             out+=columnRow(item?[item]:[],true).draw(x,split+head+P(6.8)+j*pitch);

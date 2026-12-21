@@ -141,13 +141,13 @@
     if(!a.length)return text(str,x,y,size,color);
     return a.map((t,i)=>text(t.replace(/#(\d+)_#/g,(_,length)=>'_'.repeat(Math.min(100,Math.round(Number(length)/(size*.5))))),x+(a.length===1?0:w*i/(a.length-1)),y,size,color,i===0?'start':i===a.length-1?'end':'middle')).join('');
   }
-  function englishHeader(value,x,y,w,size,color,font='Arial,PingFang SC,sans-serif'){
+  function englishHeader(value,x,y,w,size,color,font='Arial,PingFang SC,sans-serif',ruleDrop=.37){
     const strings=Array.from(value.matchAll(/\[([^\]]*)\]/g),m=>m[1]);
     if(!strings.length)strings.push(value);
     const lines=strings.map(str=>str.split(/(#\d+_#|_{2,})/).filter(Boolean).map(part=>{
       const token=part.match(/^#(\d+)_#$/),rule=token||/^_+$/.test(part);
       const metric=font.includes('PingFang')&&!font.startsWith('SimHei');
-      const measured=metric&&({'Name：':66,'Class：':64,'Date：':57,'Name:':53,'Class:':51,'Date:':44})[part.trimEnd()];
+      const measured=metric&&({'Name：':66,'Class：':64,'Date：':57,'Name:':47,'Class:':50,'Date:':38})[part.trimEnd()];
       const width=rule?(token?Number(token[1]):part.length*size*.82):measured?
         (measured+6*(part.length-part.trimEnd().length))*size/18:
         Array.from(part).reduce((sum,ch)=>sum+(ch.charCodeAt(0)>255?1:ch===' '?.333:.55)*size,0);
@@ -159,7 +159,7 @@
     for(const parts of lines){
       for(const item of parts){
         const len=item.width*scale;
-        if(item.rule)result+=path('M'+x+','+(y+size*.37)+'h'+len,color,.2);
+        if(item.rule)result+=path('M'+x+','+(y+size*ruleDrop)+'h'+len,color,.2);
         else result+=text(item.part,x,y,size*scale,color,'start',font);
         x+=len;
       }x+=gap;
@@ -209,17 +209,17 @@
     const sheetTitle=(ttl,header)=>{
       const dict=['25295','25297'].includes(style),article=['3871','27483'].includes(style);
       const tint=s.titleColor||(article?'#952727':gc);
-      const sans='PingFang SC,Microsoft YaHei,sans-serif',hei='SimHei,Heiti SC,'+sans;
-      const titleFont=style==='17485'?'STZhongsong,Songti SC,serif':style==='18320'?'Source Han Serif CN,Songti SC,serif':shared?hei:sans;
-      const headFont=style==='17485'?'Cambria,Times New Roman,serif':style==='18320'?titleFont:dict?hei:sans;
-      const rowY=({10577:64,10578:70,17485:81,23542:75,32950:71,25295:65,25297:64})[style];
+      const sans='PingFang SC,Microsoft YaHei,sans-serif',hei='SimHei,'+sans;
+      const titleFont=style==='17485'?'STZhongsong,'+sans:style==='18320'?'Source Han Serif CN,'+sans:shared?hei:sans;
+      const headFont=style==='17485'?'Cambria,'+sans:style==='18320'?titleFont:dict?hei:sans;
+      const rowY=({10577:64,10578:70,17485:79,23542:75,32950:71,25295:61,25297:63})[style];
       if(shared&&pageNo%(cx*cy))return;
       if(shared&&cx>1)out+='<g transform="translate('+(-num(s.yzyns))+',0)">';
       if(ttl){
         const size=({10577:30,10578:30,17485:36,23542:32,32950:30,25295:29,25297:29,3871:32,27483:32,50051:31,50193:31,59975:34,18320:32})[style]||35;
         const fs=Math.min(size*px,(shared?W-26:cw-28)/Math.max(1,Array.from(ttl).reduce((n,c)=>n+(c.charCodeAt(0)>255?1:.55),0)));
-        const center=(shared?W:cw)/2+(({25295:11,42469:12,42472:2})[style]||0)*px;
-        const baseline=shared?rowY*px:y+(({59975:6.1,3871:7.6,27483:7.6,18320:6.8,42472:5.3,50051:6.5,50193:6.5})[style]||7.6);
+        const center=(shared?W:cw)/2+(({10577:1,10578:1,32950:2.5,25295:11,42469:12,42472:2})[style]||0)*px;
+        const baseline=shared?rowY*px:y+(({59975:6.1,3871:7.6,27483:7.6,18320:6.8,42472:5.3,50051:7.3,50193:7.3})[style]||7.6);
         if(style==='23542'&&/^[ -~]+$/.test(ttl)&&window.LocalFonts.fonts.has(s.fonttype)){
           const tw=window.LocalFonts.measure(ttl,fs,s);
           out+='<g data-part="titlestr">'+window.LocalFonts.draw(ttl,center-tw/2,baseline,fs,tint,s)+'</g>';
@@ -227,12 +227,12 @@
         if(!shared)y+=(({3871:40,27483:40,50051:55,50193:55,59975:51,18320:42})[style]||60)*px;
       }
       if(header){
-        const hy=shared?(({10577:109,10578:128,17485:121,23542:127,32950:116,25295:103,25297:106})[style]||105)*px:y+(({42469:6,42472:5.3,59975:6.1,18320:7})[style]||(article?8.8:7.9));
+        const hy=shared?(({10577:109,10578:128,17485:124,23542:127,32950:117,25295:103,25297:106})[style]||105)*px:y+(({42469:6.3,42472:5.3,59975:6.4,18320:7.3})[style]||(article?9.3:8.1));
         const full=shared||['42469','42472'].includes(style);
         const headSize=({17485:22,18320:16,25295:16,25297:16})[style]||18;
         const headInk=dict?'#000':article?s.jxcolor:shared&&style!=='17485'?'#333333':gc;
-        const inset=style==='18320'?1.7:style==='32950'?1.5:['10577','10578'].includes(style)?2.5:0;
-        out+='<g data-part="headcont">'+englishHeader(header,(full?15:m[3])+inset,hy,(full?(shared?W:cw)-30:bw)-inset*2,headSize*px,headInk,headFont)+'</g>';
+        const inset=style==='18320'?1.7:style==='32950'?1.5:style==='42469'?2.3:style==='25297'?4.8:style==='17485'?-1:['10577','10578'].includes(style)?2.5:0;
+        out+='<g data-part="headcont">'+englishHeader(header,(full?15:m[3])+inset,hy,(full?(shared?W:cw)-30:bw)-inset*2,headSize*px,headInk,headFont,style==='25297'?.07:dict?.12:['10577','10578'].includes(style)?.1:.37)+'</g>';
         if(!shared)y+=(article?56:38)*px;
       }
       if(s.subheading){
@@ -241,12 +241,12 @@
       }
       if(shared&&cx>1)out+='</g>';
       if(dict){
-        const right=style==='25297',a=14.4,top=30.6,b=W-14.4,bottom=H-13;
-        const cut=right?b-29.5:bottom-34;
-        out+=path('M'+a+' '+top+'H'+b+'V'+bottom+'H'+a+'Z',gc,.38);
-        out+=path(right?'M'+cut+' '+top+'V'+bottom+'M'+cut+' '+(top+10)+'H'+b:'M'+a+' '+cut+'H'+b+'M'+(a+12)+' '+cut+'V'+bottom,gc,.24);
-        if(right)out+=text(s.correctionCaption,cut+14.75,top+7,4.7,sample,'middle','LocalKai','data-part="correctionCaption"');
-        else Array.from(s.correctionCaption||'').slice(0,5).forEach((c,j)=>{out+=text(c,a+6,cut+8+j*6,4.8,sample,'middle','LocalKai','data-part="correctionCaption"')});
+        const right=style==='25297',a=14.5,top=30.6,b=W-14.35,bottom=H-13.2;
+        const cut=right?b-29.4:bottom-34.4;
+        out+=path('M'+a+' '+top+'H'+b+'V'+bottom+'H'+a+'Z',gc,.5);
+        out+=path(right?'M'+cut+' '+top+'V'+bottom+'M'+cut+' '+(top+10)+'H'+b:'M'+a+' '+cut+'H'+b+'M'+(a+12.5)+' '+cut+'V'+bottom,gc,.24);
+        if(right)out+=text(s.correctionCaption,cut+14.75,top+7,4.7,sample,'middle',sans,'data-part="correctionCaption"');
+        else Array.from(s.correctionCaption||'').slice(0,5).forEach((c,j)=>{out+=text(c,a+6.25,cut+9.5+j*9.5,4.8,sample,'middle',sans,'data-part="correctionCaption"')});
       }
     };
 
@@ -541,7 +541,7 @@
       const colWidth=(styled||plan)&&cx>1?cw-2*num(s.yzyns)/(cx-1):cw;
       for(let j=0;j<cx*cy&&i+j<logical.length;j++)body+=`<g transform="translate(${bleed[3]+j%cx*colWidth+((styled||plan)&&cx>1?num(s.yzyns):0)},${bleed[0]+Math.floor(j/cx)*ch})">${logical[i+j]}</g>`;
       for(const e of s.overlays||[])if(!e.page||Number(e.page)===sheets.length+1)body+=overlay(e,s,W,H);
-      sheets.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${paperW} ${paperH}" width="${paperW}mm" height="${paperH}mm" class="sheet" role="img" aria-label="${esc(t.title)} 第${sheets.length+1}页"><defs><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}.overlay{cursor:move}.overlay-hit{pointer-events:all}</style></defs><rect width="${paperW}" height="${paperH}" fill="white"/>${body}</svg>`);
+      sheets.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${paperW} ${paperH}" width="${paperW}mm" height="${paperH}mm" class="sheet" role="img" aria-label="${esc(t.title)} 第${sheets.length+1}页"><defs><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${styled&&window.LocalFonts?.css?window.LocalFonts.css:''}.overlay{cursor:move}.overlay-hit{pointer-events:all}</style></defs><rect width="${paperW}" height="${paperH}" fill="white"/>${body}</svg>`);
     }
     return {sheets,width:paperW,height:paperH,missing:[...absent],logicalPages:logical.length};
   }

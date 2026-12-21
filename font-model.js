@@ -51,7 +51,12 @@
   function draw(value,x,baseline,size,color,s){
     const font=selected(s),spacing=(parseFloat(s.lspacing)||0)*25.4/96;
     let content;
-    if(font){
+    if(font&&s.measuredEnglish&&!s.sysfont&&!s.customFont&&entries.some(([key])=>key===s.fonttype)&&!['outline','dashed','kxz','kxxx'].includes(s.syxx)){
+      // Let the browser use the original hinted typeface for print and preview.
+      let runsText='';
+      runs(font,value,size,spacing,(part,dx)=>{runsText+='<tspan x="'+(x+dx)+'">'+esc(part)+'</tspan>';});
+      content='<text y="'+baseline+'" font-family="'+family(s.fonttype)+'" font-size="'+size+'" fill="'+esc(color)+'" letter-spacing="'+spacing+'" font-style="'+(s.enfstyle?'italic':'normal')+'" font-weight="'+(s.enfweight?'bold':'normal')+'">'+runsText+'</text>';
+    }else if(font){
       let d='';runs(font,value,size,spacing,(part,dx,options)=>{d+=font.getPath(part,x+dx,baseline,size,options).toPathData(4)});
       const outline=['outline','dashed','kxz','kxxx'].includes(s.syxx);
       content=`<path d="${d}" fill="${outline?'none':esc(color)}" ${outline||s.enfweight?`stroke="${esc(color)}" stroke-width="${size*(outline?.012:.018)}" stroke-linejoin="round"`:''} ${['dashed','kxxx'].includes(s.syxx)?'stroke-dasharray=".5 .4"':''}/>`;

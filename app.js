@@ -502,6 +502,15 @@
     const kai=await fetch('font/文鼎ＰＬ简中楷.woff').then(r=>r.blob()).then(readDataURL);
     const py=await fetch('font/HwyPinyin.woff').then(r=>r.blob()).then(readDataURL);
     let css=`@font-face{font-family:LocalKai;src:url('${kai}')}@font-face{font-family:LocalPinyin;src:url('${py}')}`;
+    for(const [file] of LocalFonts.entries){
+      const family=LocalFonts.family(file);
+      if(!svg.includes('font-family="'+family+'"'))continue;
+      const data=await fetch('font/'+encodeURIComponent(file)).then(r=>{
+        if(!r.ok)throw Error('无法加载英文字体 '+file);
+        return r.blob();
+      }).then(readDataURL);
+      css+="@font-face{font-family:'"+family+"';src:url('"+data+"') format('woff')}";
+    }
     if(state.customFont)css+=`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`;
     return svg.replace(/<defs>[\s\S]*?<\/defs>/,`<defs><style>${css}</style></defs>`).replace(/<rect class="overlay-hit"[^>]*\/>/g,'');
   }
@@ -558,6 +567,12 @@
   $('#presets').onclick=presets;$('#shape-input').onclick=presets;$('#template-gallery').onclick=()=>location.href='styles.html';
   $('#undo').onclick=()=>history('undo');$('#redo').onclick=()=>history('redo');$('#library').onclick=e=>{e.preventDefault();showLibrary();};
   $('#print').onclick=()=>printDoc();$('#svg-export').onclick=exportSVG;$('#png-export').onclick=exportPNG;$('#show-all').onclick=()=>{all=!all;drawPreview();};
+  $('#preview').addEventListener('click',e=>{
+    if(state.styleId==='17485'&&e.target.closest('[data-part="titlestr"]')){
+      const title=form.elements.namedItem('titlestr');
+      if(title){title.focus();title.select();}
+    }
+  });
   $('#preview').addEventListener('dblclick',e=>{
     const part=e.target.closest('[data-part]')?.dataset.part;
     if(part&&state.measuredEnglish){
