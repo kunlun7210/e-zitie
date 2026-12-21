@@ -12,7 +12,13 @@
     const pixels=Math.round((parseFloat(s.gsize)<3?12:height)/PX),rowHeight=(pixels+2*outer/PX)*PX;
     const factor=window.LocalFonts.entries.find(x=>x[0]===s.fonttype)?.[2]||2.8;
     const fitted=Math.round(pixels/3*factor*100)/100*PX*number(s.fsize,100)/100;
-    return {height:rowHeight,rowHeight,outer,inner:inner||PX,size:fitted,inset,offset:number(offset[0],0,-100,100)*PX};
+    // Match the browser's line box before drawing an OpenType outline.
+    const divisor=({'HengShuiTi1.woff':3.9,'hwyHengShuiTi.woff':3.9,'xuminH.woff':3.9,'SegoeUIItalic.woff':3.7,
+      'Alibaba Sans.woff':4,'nxbbt.woff':2.8,'mgt.woff':2.3})[s.fonttype]||3.3;
+    const top=Math.round(pixels/3*10)/10+outer/PX-Math.round(pixels/divisor*100)/100;
+    const baseline=window.LocalFonts.lineBaseline(s,fitted/PX);
+    const shift=baseline==null?0:(top+baseline)*PX-rowHeight*2/3;
+    return {height:rowHeight,rowHeight,outer,inner:inner||PX,size:fitted,inset,offset:shift+number(offset[0],0,-100,100)*PX};
   }
   function dashLengths(value){
     const parts=(value||'').trim().split(/[ ,]+/);
@@ -122,12 +128,14 @@
       const first=splitDescription(raw),parts=mode==='split'?first.en.split(/[+/]/).filter(Boolean):[first.en];
       const word=parts.join(''),wordW=measure(word),translation=meaning||first.cn||(!phonetic.startsWith('/')?phonetic:'');
       const sound=meaning||phonetic.startsWith('/')?phonetic:'';
-      const [spec,pitch]=String(s.zckd).split('-'),pad=P(6),between=P(number(s.ljj,8,0,100));
-      const box=Math.min(width*.6,P(Math.max(Math.round(number(spec,350)/10/PX),spec.includes('自动')?Math.ceil(wordW/PX+12):0)));
+      const [spec,pitch]=String(s.zckd).split('-'),pad=P(number(String(s.wzsxpy).split(/[,，]/)[1],6,0,100)),between=P(number(s.ljj,8,0,100));
+      const fixed=/^\d+(?:\.\d+)?$/.test(spec),minWidth=number(spec)?P(Math.round(number(spec)/10/PX)):P(130);
+      const box=Math.min(width*.6,fixed?minWidth+2*pad:Math.max(minWidth,P(Math.ceil((wordW+2*pad)/PX))));
       const left=Math.max(P(1),box-P(1)),right=P(Math.round(width/PX)-box/PX-between/PX);
       if(right<2*pad)throw Error('练习区过窄，请调整字词宽度或列间距');
       const single=!empty&&traceRows<=1,lines=Math.max(1,traceRows+empty),rh=lines*h+(lines-1)*within;
-      const height=Math.max(rh,h+(single?(s.smwznoheight?0:desc):desc+P(22)));
+      const noteHeight=single?(s.smwznoheight?0:sound||translation?desc:P(4)):desc+P(22);
+      const height=Math.max(rh,h+noteHeight);
       const group=[row(height,(x,y)=>{
         const rx=x+box+between-(single?P(.5):0);
         x+=single?P(.5):P(1.5);
@@ -146,7 +154,7 @@
           out+=label(sound,x+1,y+h+remaining*.40,left-2,P(18),s.phoneticColor||s.gc,true,'Times New Roman,serif');
           out+=label(translation,x+1,y+h+remaining*.85,left-2,fs,'#111',true);
         }
-        const step=Math.max(wordW+colGap,number(pitch,0)/10,.2);
+        const step=Math.max(wordW+colGap,P(Math.round(number(pitch,0)/10/PX)),.2);
         for(let r=0;r<lines;r++){
           let printed=0;
           const yy=y+r*(h+within);out+=ruling(rx,yy,right,s,g);
@@ -207,17 +215,18 @@
       const {en,cn,fields}=read(v),isAlpha=mode==='letters',isParts=mode==='parts',above=s.smwzwz==='sf';
       const fixed=number(s.zckd,0)/10,offset=isAlpha?0:indent,tw=measure(en);
       const trailing=mode==='examples'&&/^\S+\s+[\u3400-\u9fff]/.test(v)?g.size/3:0;
-      const pitch=isAlpha&&fixed?P(Math.ceil(fixed/PX)+(id==='1013'?.5:0)):Math.max(tw+trailing,fixed)+colGap;
+      const pitch=isAlpha&&fixed?P(Math.round(fixed/PX*10)/10+1):Math.max(tw+trailing+colGap,fixed?fixed+PX:0);
       const per=Math.max(1,Math.floor((width-2*offset+colGap+(isAlpha?.5:.1))/Math.max(.1,pitch)));
-      const rules=String(s.mkgz||'lj').split('-'),pattern=rules.at(-1);
-      const lines=Math.min(Math.max(1,traceRows),Math.max(1,Math.ceil(copies/per)));
+      const rules=String(s.mkgz||'lj').split('-'),pattern=(s.ycybz?'l':'')+rules.at(-1);
+      const total=copies+(s.ycybz?1:0);
+      const lines=Math.min(Math.max(1,traceRows),Math.max(1,Math.ceil(total/per)));
       const group=[];
       for(let j=0;j<lines;j++){
         const labelText=j?'':cn,extra=labelText&&!s.smwznoheight?desc:0;
         group.push(row(h+extra,(x,y)=>{
           const yy=y+(above?extra:0);
           let out=ruling(x,yy,width,s,g);
-          for(let k=0;k<per&&k+j*per<copies&&en;k++){
+          for(let k=0;k<per&&k+j*per<total&&en;k++){
             const i=j*per+k,kind=pattern[i]||(i?'j':'l');
             if(kind==='i')continue;
             const xx=offset+k*pitch,limit=Math.min(width-xx,isAlpha?pitch:width-xx-indent);
@@ -232,11 +241,11 @@
           return out;
         },within||gap));
       }
+      for(let k=0;k<empty;k++)group.push(blank());
       if(mode==='examples')for(const value of fields){
         const parts=splitDescription(value.trim()),lines=wrap(parts.en,Math.max(1,width-2*indent),g.size,s);
-        lines.forEach((en,k)=>group.push({...createRow([{en,x:indent,kind:rules[0][0]}],k===lines.length-1?parts.cn:'',s,g,width),gap:within||gap}));
+        lines.forEach((en,k)=>group.push({...createRow([{en,x:indent,kind:rules.at(-2)?.startsWith('l')?'l':'j'}],k===0?parts.cn:'',s,g,width),gap:within||gap}));
       }
-      for(let k=0;k<empty;k++)group.push(blank());
       if(within&&group.length>1)bundle(group);else blocks.push(...group);
     }
     function columnRow(items,full=false){
@@ -252,7 +261,7 @@
             const dx=Math.min(id==='32950'?P(120):P(135),j?space:xx);
             out+=label(cn||en,xx-dx+2,yy+h*.62,dx-3);
           }else{
-            const pad=blue?0:P(8);
+            const pad=P(number(String(s.wzsxpy).split(/[,，]/)[1],blue?0:8,0,100));
             if(en)out+=write(en,xx+pad,yy,cell-pad*2);
             if(answer){
               const len=Math.min(j<count-1?space-6:number(String(s.ppd).split('-')[1],48)-5,cell*.65);
@@ -291,19 +300,66 @@
         },0));
       }
     }
-    for(const [sectionNo,section] of String(s.words||'').replace(/\r/g,'').split('@@').entries()){
-      if(sectionNo)blocks.push({break:true});
+    // A page contains two independent writing areas. Continue each area at
+    // its own capacity, keeping the section titles and unused ruled lines.
+    function pairedPhrases(section){
+      const rows=section.split('\n'),cut=rows.findIndex(str=>str.startsWith('#'));
+      const unit=rows.slice(0,cut<0?rows.length:cut),sentences=cut<0?[]:rows.slice(cut+1);
+      const title=unit[0]?.startsWith('□')?unit.shift().slice(1).replace(/^\d+(\.\d+)?[,，]?/,''):s.wordCaption;
+      const sub=cut<0?s.sentenceCaption:rows[cut].slice(1);
+      const parse=v=>{const p=read(v);if(p.cn&&!v.includes('|'))p.en='';return p;};
+      const words=unit.map(parse),items=sentences.map(parse);
+      const head=P(Math.round(number(s.khgd,5,1,100)/PX))+gap,pitch=h+gap+(!s.smwznoheight?desc:0);
+      const reserve=head*2+P(6.8),rowsPerPage=Math.floor((spaceY-reserve+gap+.01)/pitch);
+      if(rowsPerPage<2)throw Error('当前页面无法放下两个练习区，请减小字号、格高或行距。');
+      const topRows=Math.max(1,Math.round(rowsPerPage*6/11)),bottomRows=rowsPerPage-topRows;
+      const pages=Math.max(1,Math.ceil(words.length/(cols*topRows)),Math.ceil(items.length/bottomRows));
+      for(let index=0;index<pages;index++){
+        if(index)blocks.push({break:true});
+        blocks.push(row(reserve+rowsPerPage*pitch-gap,(x,y)=>{
+          const caption=(value,at)=>label(value,x,at+P(16),width,P(18),s.gc,false,'Arial,PingFang SC,sans-serif');
+          let out=caption(title,y);
+          for(let j=0;j<topRows;j++){
+            const start=(index*topRows+j)*cols;
+            out+=columnRow(words.slice(start,start+cols)).draw(x,y+head+j*pitch);
+          }
+          const split=y+head+topRows*pitch;
+          out+='<g data-part="sentence-region">'+caption(sub,split);
+          for(let j=0;j<bottomRows;j++){
+            const item=items[index*bottomRows+j];
+            out+=columnRow(item?[item]:[],true).draw(x,split+head+P(6.8)+j*pitch);
+          }
+          return out+'</g>';
+        },0));
+      }
+    }
+    const sections=String(s.words||'').replace(/\r/g,'').split(/\n?@@\n?/);
+    for(const [sectionNo,section] of sections.entries()){
+      if(sectionNo)blocks.push({break:true,physical:true});
       if(['dictation','correct'].includes(mode)){dictation(section);continue;}
+      if(id==='50193'&&mode==='phrases'){pairedPhrases(section);continue;}
       let pending=[],full=false;
       function flush(){if(!pending.length)return;blocks.push(columnRow(pending,full));pending=[];}
       const rows=section.split('\n');
       for(const raw of rows){
         const v=raw.trim();
-        if(!v)continue;
+        if(!v){
+          if(['side','answer','phrases'].includes(mode)){pending.push({});if(pending.length===(full?1:cols))flush();}
+          else blocks.push(blank());
+          continue;
+        }
         if(v.startsWith('□')||v.startsWith('#')){
           flush();full=/句子|例句/.test(v);sectionTitle(v);continue;
         }
-        if(['word','split'].includes(mode)){vocabulary(v);continue;}
+        if(['word','split'].includes(mode)){
+          if(v.startsWith('\\')){
+            const [value,...note]=v.slice(1).split('|'),group=[];
+            for(let k=0;k<=traceRows;k++)group.push({...createRow([{en:value,x:P(6),kind:k?'j':'l'}],k?'':note.find(Boolean),s,g,width),gap:within});
+            for(let k=0;k<empty;k++)group.push({...blank(),gap:within});
+            bundle(group);
+          }else vocabulary(v);
+          continue;
+        }
         if(mode==='bilingual'){for(const part of (v.includes('|')?[v]:v.split(/[，,]/)))if(part)mixed(part);continue;}
         if(['side','answer','phrases'].includes(mode)){
           const value=read(v);
@@ -314,8 +370,10 @@
           const p=splitDescription(raw);
           const lines=wrap(p.en,width-2*indent,g.size,s);
           lines.forEach((line,i)=>{
-            for(let r=0;r<traceRows+(s.ycybz?1:0);r++)blocks.push({...createRow([{en:line,x:indent,kind:!r&&s.ycybz?'l':'j'}],!i&&!r?p.cn:'',s,g,width),gap});
-            for(let j=0;j<empty;j++)blocks.push(blank());
+            const group=[];
+            for(let r=0;r<Math.max(1,traceRows)+(s.ycybz?1:0);r++)group.push({...createRow([{en:line,x:indent,kind:!r&&s.ycybz?'l':'j'}],!i&&!r?p.cn:'',s,g,width),gap:within||gap});
+            for(let j=0;j<empty;j++)group.push({...blank(),gap:within||gap});
+            if(within)bundle(group);else blocks.push(...group);
           });continue;
         }
         wordRow(v);

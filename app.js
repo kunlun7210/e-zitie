@@ -131,8 +131,9 @@
       fields.push(field('splitFirst','分色一',{type:'color'}),field('splitSecond','分色二',{type:'color'}));
     }
     if(mode==='bilingual')fields.push('<button type="button" id="pinyin-edit">校正拼音</button>',field('showCount','笔画数',{type:'checkbox'}),field('bsxs','显示笔顺',{type:'checkbox'}),field('n','每行格数',{type:'number',min:2,max:40}),field('pytype','拼音',{options:[['dz','显示'],[' ','隐藏']]}));
+    if(state.styleId==='17485')fields.push(field('titleFirstOnly','首页标题',{type:'checkbox',help:'只在第一张纸上显示标题。使用 @@ 设置分页面标题时按输入内容显示。'}));
     if('subheading' in state)fields.push(field('subheading','附加标题'));
-    if(state.titlestr)fields.push(field('titleColor','标题颜色',{type:'color'}));
+    if(state.titlestr!==undefined)fields.push(field('titleColor','标题颜色',{type:'color'}));
     $('#main-controls').insertAdjacentHTML('beforeend',fields.join(''));
     $('.hint').textContent=(hints[mode]||'每行输入一项。')+' 输入 @@ 分页。';
     const info=$('#style-info');
@@ -163,7 +164,35 @@
       const paired=mode==='bilingual';
       const edit=document.createElement('button');
       edit.type='button';edit.textContent=paired?'中英对照编辑':'分区编辑';info.append(' ',edit);
+      edit.id='edit-regions';
       edit.onclick=()=>{
+        sync();
+        if(state.styleId==='50193'){
+          const groups=state.words.replace(/\r/g,'').split(/\n?@@\n?/);
+          const parse=content=>{
+            const lines=content.split('\n'),cut=lines.findIndex(v=>v.startsWith('#'));
+            const left=lines.slice(0,cut<0?lines.length:cut),right=cut<0?[]:lines.slice(cut+1);
+            return [left[0]?.startsWith('□')?left.shift().slice(1):state.wordCaption,left.join('\n'),cut<0?state.sentenceCaption:lines[cut].slice(1),right.join('\n')];
+          };
+          const section=(data,i)=>'<fieldset style="border:1px solid #ddd;margin:12px 0"><legend>第 '+(i+1)+' 组</legend><div class="modal-grid">'+
+            dataInput('heading','词语栏标题',data[0])+dataInput('sub','句子栏标题',data[2])+
+            dataInput('terms','单词和短语',data[1],'textarea')+dataInput('sentences','句子',data[3],'textarea')+'</div></fieldset>';
+          showModal('分区编辑','<p>每行一项。每组另起一页，单词和句子独立续页。用 _ 留空。</p><div id="sections">'+groups.map((v,i)=>section(parse(v),i)).join('')+'</div><div class="modal-actions"><button id="append-section" type="button">新增一组</button><button type="button" class="primary" id="apply-parts">应用并预览</button></div>');
+          const host=$('#sections');
+          for(const el of host.querySelectorAll('textarea'))el.rows=7;
+          $('#append-section').onclick=()=>{
+            host.insertAdjacentHTML('beforeend',section([state.wordCaption,'',state.sentenceCaption,''],host.children.length));
+            host.lastElementChild.querySelector('textarea').focus();
+          };
+          $('#apply-parts').onclick=()=>{
+            const content=[...host.children].map(el=>{
+              const [heading,sub,terms,sentences]=[...el.querySelectorAll('[data-key]')].map(input=>input.value);
+              return ['□'+heading,terms,'#'+(sub||'重点句子'),sentences].filter(Boolean).join('\n');
+            }).join('\n@@\n');
+            checkpoint();state.words=content;$('#words').value=content;modal.close();refreshCount();renderNow();
+          };
+          return;
+        }
         const lines=state.words.split('\n');
         const cut=lines.findIndex(v=>/^#.*(?:句子|短语)/.test(v));
         const marker=cut<0?(mode==='phrases'?'#重点句子':'#句子'):lines[cut];
@@ -489,7 +518,7 @@
     }}catch(err){w.close();toast(err.message);return;}
     let sheets=printSheets.map(svg=>'<div class="print-page">'+svg+'</div>').join('');
     const imported=state.customFont?`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`:'';
-    w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${E(new URL('.',location.href).href)}"><title>${E(exportName(''))}</title><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${imported}@page{size:${result.width}mm ${result.height}mm;margin:0}html,body{margin:0;padding:0}body{background:#eee;line-height:0}.print-page{margin:12px auto;width:${result.width}mm;height:${result.height-1}mm;overflow:hidden;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}.sheet{display:block;margin:0;width:${result.width}mm;height:${result.height}mm;background:white}.overlay-hit{display:none}button{display:block;margin:20px auto;padding:12px 28px;font-size:16px}@media print{body{background:white}button{display:none}.print-page{margin:0}}</style></head><body><button onclick="window.print()">打印 / 另存为 PDF</button>${sheets}</body></html>`);w.document.close();await w.document.fonts.ready;w.focus();w.print();
+    w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${E(new URL('.',location.href).href)}"><title>${E(exportName(''))}</title><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${imported}@page{size:${rendered.width}mm ${rendered.height}mm;margin:0}html,body{margin:0;padding:0}body{background:#eee;line-height:0}.print-page{margin:12px auto;width:${rendered.width}mm;height:${rendered.height}mm;overflow:hidden;break-inside:avoid;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}.sheet{display:block;margin:0;width:${rendered.width}mm;height:${rendered.height}mm;background:white}.overlay-hit{display:none}button{display:block;margin:20px auto;padding:12px 28px;font-size:16px}@media print{body{background:white}button{display:none}.print-page{margin:0}}</style></head><body><button onclick="window.print()">打印 / 另存为 PDF</button>${sheets}</body></html>`);w.document.close();await w.document.fonts.ready;w.focus();w.print();
   }
   function showLibrary(){
     const lib=read('ezt-library',[]),draft=read('ezt-draft',null);
@@ -512,8 +541,9 @@
   $('#preview').addEventListener('dblclick',e=>{
     const part=e.target.closest('[data-part]')?.dataset.part;
     if(part&&state.measuredEnglish){
+      if(part==='sentence-region'){$('#edit-regions')?.click();return;}
       const control=form.elements.namedItem(part);
-      if(control){control.focus();control.select?.();return;}
+      if(control){if(control.closest('#more-controls'))$('#more-controls').classList.remove('hidden');control.focus();control.select?.();return;}
     }
     const g=e.target.closest('[data-overlay]');if(g)editOverlay(state.overlays.find(x=>x.id===g.dataset.overlay));});
   $('#preview').addEventListener('pointerdown',e=>{

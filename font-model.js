@@ -59,5 +59,13 @@
     }else content=`<text x="${x}" y="${baseline}" font-size="${size}" font-family="${esc(s.sysfont||family(s.fonttype))}" fill="${esc(color)}" letter-spacing="${spacing}" font-style="${s.enfstyle?'italic':'normal'}" font-weight="${s.enfweight?'bold':'normal'}">${esc(value)}</text>`;
     return `<g class="english-glyphs" data-font="${esc(s.sysfont||s.fonttype)}" data-text="${esc(value)}" aria-label="${esc(value)}">${content}</g>`;
   }
-  window.LocalFonts={entries,family,css,prepare,measure,draw,size,fonts};
+  // CSS baseline readings from the bundled fonts at 96 dpi. Snap to the
+  // half-pixel baseline used by the reference browser for line-height: 1.
+  function lineBaseline(s,pixels){
+    if(s.sysfont)return null;
+    const factor={'HengShuiTi1.woff':.805,'hwyHengShuiTi.woff':.805,'SegoeUIItalic.woff':.906,
+      'xuminH.woff':.75,'HengShuiTi.woff':.69,'Alibaba Sans.woff':.91,'nxbbt.woff':.785,'mgt.woff':.73}[s.fonttype];
+    return typeof factor==='number'?Math.round(pixels*factor*2)/2:null;
+  }
+  window.LocalFonts={lineBaseline,entries,family,css,prepare,measure,draw,size,fonts};
 })();
