@@ -25,7 +25,8 @@
     return parts.length<=8&&parts.every(n=>/^(?:\d+\.?\d*|\.\d+)$/.test(n))?parts.map(n=>number(n,0,0,500)*PX).join(' '):'';
   }
   function ruling(x,y,w,s,g,highlight=false){
-    const opacity=number(s.bjtmd,100,0,100)/100,fill=highlight&&s.lizifill?s.lizifill:s.gezifill||'white';
+    const rawOpacity=number(s.bjtmd,100,0,100.9),opacity=Math.floor(rawOpacity)/100;
+    const guideOpacity=Math.round(rawOpacity%1*10)/10||1,fill=highlight&&s.lizifill?s.lizifill:s.gezifill||'white';
     let out=`<g class="english-ruling" data-height="${g.height}" data-style="${esc(s.fgxxx)}"><rect x="${x}" y="${y}" width="${w}" height="${g.rowHeight}" fill="${esc(fill)}" fill-opacity="${opacity}"/>`;
     const color=s.gc||'#13b061',baseline=s.jxcolor||'#ff3d00',second=s.excolor||color;
     const [,inside,edge='']=String(s.gsize).replaceAll('，',',').split('|');
@@ -36,12 +37,16 @@
       const normalDash=['on','dashed','dashedsolid'].includes(type)?`${3*PX} ${2*PX}`:['dotted','dottedsolid'].includes(type)?`0 ${2*PX}`:'';
       const upperDash=normalDash&&(dashLengths(inside)||normalDash);
       const lowerDash=['on','dashed','dotted'].includes(type)?upperDash:'';
+      if(upperDash&&guideOpacity!==1)out+='<g opacity="'+guideOpacity+'">';
       out+=line(`M${x},${y+third}h${w}`,second,g.inner,upperDash,type.startsWith('dotted'));
-      out+=line(`M${x},${y+third*2}h${w}`,baseline,g.inner,lowerDash,type.startsWith('dotted'));
+      if(upperDash&&!lowerDash&&guideOpacity!==1)out+='</g>';
+      out+=line(`M${x},${y+third*2}h${w}`,baseline,g.inner,lowerDash,!!lowerDash&&type.startsWith('dotted'));
+      if(lowerDash&&guideOpacity!==1)out+='</g>';
     }
     if(s.dwxys){
       const [c,angle,dash,thickness,space]=String(s.dwxys).split(',');
-      const step=number(space,number(s.zckd,100)/10,1,500),delta=g.rowHeight/2*Math.sin(number(angle,0,-75,75)*Math.PI/180);
+      const autoStep=(Math.round(number(s.zckd,100)/PX)/10+1)*PX;
+      const step=Math.max(1,number(space,autoStep,1,500)),delta=g.rowHeight/2*Math.sin(number(angle,0,-75,75)*Math.PI/180);
       const white=c==='#ffffff',pad=white?-PX:g.outer,pattern=white?0:number(dash,2,0,50);
       const round=v=>Math.round(v/PX*10)/10*PX;
       for(let xx=step+PX;xx<=w-10*PX;xx+=step)out+=line(`M${x+round(xx+delta)},${y+pad}L${x+round(xx-delta)},${y+g.rowHeight-pad}`,c||'#bbb',number(thickness,.5,.1,10)*PX,pattern?String(pattern*PX):'');
@@ -64,6 +69,12 @@
     }
     if(current||!lines.length)lines.push(current.trimEnd());return lines;
   }
+  // Preserve paragraph indents, punctuation spacing and word boundaries.
+  function articleLines(str,width,size,s){
+    const indent=str.match(/^ */)[0].length;
+    const rest=str.slice(indent).replace(/([,.;!?])( +)/g,(_,mark,spaces)=>mark+' '.repeat(2*spaces.length+1));
+    return wrap(' '.repeat(2*indent)+rest.trimEnd(),width,size,s);
+  }
   function createRow(items,cn,s,g,width,options={}){
     const descHeight=cn&&!s.smwznoheight?number(s.hzfsize,18,6,80)*PX+4*PX:0;
     return {height:g.rowHeight+descHeight,draw(x,y){
@@ -85,6 +96,7 @@
     const slot=(width-space*(cols-1))/cols,indent=g.inset;
     const copies=number(s.mzcs,3,0,200)|0,traceRows=number(s.mh,1,0,30)|0,empty=number(s.kh,0,0,20)|0;
     const colGap=Math.round(number(s.cgjj,10,0,100)/PX)*PX,P=(v)=>v*PX;
+    if(mode==='plain'||mode==='guide')g={...g,offset:g.offset-P(.95)};
     const label=(v,x,y,w,size=fs,color='#111',center=false,font='LocalKai,serif')=>{
       if(!v||w<=0)return '';
       const units=Array.from(v).reduce((sum,c)=>sum+(/[^\x00-\xff]/.test(c)?1:.57),0);
@@ -112,8 +124,8 @@
     if(width<6||spaceY<h||slot<4)throw Error('当前边距或列距过大，请减小边距、列数或格子大小。');
     function sectionTitle(v){
       const m=v.slice(1).match(/^(\d+(?:\.\d+)?)[,，]?(.*)$/),str=m?m[2]:v.slice(1);
-      const titleMm=number(m?.[1],number(s.khgd,10),1,1000);
-      const height=P(Math.round(titleMm/PX))+(v.startsWith('#')&&mode==='phrases'?P(6.8):0);
+      const titleMm=number(m?.[1],number(s.khgd,number(s.gsize,12)),0,1000);
+      const height=P(Math.round(titleMm/PX*(mode==='phrases'?10:1))/(mode==='phrases'?10:1))+(v.startsWith('#')&&mode==='phrases'?P(6.8):0);
       const blue=mode==='phrases',size=Math.min(height,P(blue?18:id==='59975'?28:22));
       blocks.push(row(height,(x,y)=>{
         if(!blue&&/^[ -~]+$/.test(str)){
@@ -125,7 +137,7 @@
     }
     function vocabulary(v){
       const [raw,phonetic='',meaning='',...examples]=v.split('|').map(p=>p.trim());
-      const first=splitDescription(raw),parts=mode==='split'?first.en.split(/[+/]/).filter(Boolean):[first.en];
+      const first=splitDescription(raw),parts=mode==='split'||first.en.includes('+')?first.en.split(/[+/]/).filter(Boolean):[first.en];
       const word=parts.join(''),wordW=measure(word),translation=meaning||first.cn||(!phonetic.startsWith('/')?phonetic:'');
       const sound=meaning||phonetic.startsWith('/')?phonetic:'';
       const [spec,pitch]=String(s.zckd).split('-'),pad=P(number(String(s.wzsxpy).split(/[,，]/)[1],6,0,100)),between=P(number(s.ljj,8,0,100));
@@ -133,7 +145,7 @@
       const box=Math.min(width*.6,fixed?minWidth+2*pad:Math.max(minWidth,P(Math.ceil((wordW+2*pad)/PX))));
       const left=Math.max(P(1),box-P(1)),right=P(Math.round(width/PX)-box/PX-between/PX);
       if(right<2*pad)throw Error('练习区过窄，请调整字词宽度或列间距');
-      const single=!empty&&traceRows<=1,lines=Math.max(1,traceRows+empty),rh=lines*h+(lines-1)*within;
+      const single=empty+traceRows<2,lines=Math.max(1,traceRows+empty),rh=lines*h+(lines-1)*within;
       const noteHeight=single?(s.smwznoheight?0:sound||translation?desc:P(4)):desc+P(22);
       const height=Math.max(rh,h+noteHeight);
       const group=[row(height,(x,y)=>{
@@ -158,7 +170,7 @@
         for(let r=0;r<lines;r++){
           let printed=0;
           const yy=y+r*(h+within);out+=ruling(rx,yy,right,s,g);
-          if(r>=traceRows||!word)continue;
+          if((r>=traceRows&&!single)||!word)continue;
           for(let delta=pad;printed<copies&&(delta===pad||delta+wordW<=right-pad+.01);delta+=step,printed++){
             out+=write(word,rx+delta,yy,right-delta-pad,pen);
           }
@@ -180,11 +192,14 @@
       const cn=paired?values[0]:p.cn,en=paired?values[1]:p.en;
       const chars=[...cn],n=Math.max(chars.length,number(s.n,12,2,40)|0),cell=Math.min((width-2.15)/n,number(s.gsize,15)),offset=(width-cell*n)/2;
       const py=s.pytype!=='none'&&s.pytype!==' ',ph=py?cell/2:0,top=ph+cell;
-      const eg=geometry({...s,gsize:12}),body=top+Math.max(1,traceRows)*cell;
-      const end=body+Math.max(0,gap-eg.rowHeight-1.4)+empty*cell;
+      const eg=geometry({...s,gsize:12}),practiceRows=traceRows+empty;
+      const extraPinyin=py&&(s.pytype==='every'||s.pytype==='first');
+      const body=top+practiceRows*cell+(extraPinyin?ph*(s.pytype==='every'?practiceRows:1):0);
+      const end=body+Math.max(0,gap-eg.rowHeight-1.4);
       blocks.push(row(end+eg.rowHeight,(x,y)=>{
         let out='';x+=offset;
         const han={...s,sysfont:'',fonttype:'LocalKai',fsize:number(s.fsize,100)*.91};
+        y-=P(3);
         out+=line('M'+x+','+y+'h'+cell*n+'v'+top+'h-'+cell*n+'Z',s.gc,.18);
         const readings=cn&&py?window.pinyinPro.pinyin(cn).split(' '):[];
         chars.forEach((v,i)=>{
@@ -192,31 +207,51 @@
           if(py)out+=env.grid(xx,y,cell,ph,'pinyin',s)+label(s.pyOverrides?.[v]||readings[i],xx,y+ph*.76,cell,ph*.65,ink,true,'LocalPinyin');
           out+=env.grid(xx,y+ph,cell,cell,s.t,s)+env.glyph(v,xx,y+ph,cell,cell,ink,han);
           const count=window.Worksheet.cache.get(v)?.strokes?.length;
-          if(!count||n<=chars.length+1)return;
-          const lineHeight=top/chars.length,b=Math.min(lineHeight*.85,(n-chars.length-1)*cell/count,7),yy=y+lineHeight*i;
-          if(s.showCount!==false)out+=label(count+'画',x+chars.length*cell,yy+lineHeight*.64,cell,Math.min(4.2,lineHeight*.8),ink,true);
+          if(!count||n<=chars.length+1||chars.indexOf(v)!==i)return;
+          const lineHeight=top/chars.length,b=Math.min(lineHeight*.85,(n-chars.length-1)*cell/count,6.4),yy=y+lineHeight*i;
+          const info=window.CharacterData?.info(v,s)||{},show=s.xsxm??'bhs',meta=[];
+          if(show.includes('bhs')&&s.showCount!==false)meta.push(count+'画');
+          if(show.includes('bs')&&info.radical)meta.push(info.radical);
+          if(show.includes('jg')&&info.structure)meta.push(info.structure.replace('结构',''));
+          const metaHeight=lineHeight/Math.max(1,meta.length);
+          meta.forEach((str,index)=>{out+=label(str,x+chars.length*cell,yy+metaHeight*(index+.64),cell,Math.min(4.2,metaHeight*.8),ink,true);});
           if(!s.bsxs)return;
           for(let j=0;j<count;j++)out+=env.glyph(v,x+(chars.length+1)*cell+b*j,yy+(lineHeight-b)/2,b,b,ink,han,j+1,true);
         });
-        for(let r=0;r<Math.max(1,traceRows)+empty;r++)for(let i=0;i<n;i++){
-          const xx=x+i*cell,yy=y+top+r*cell;out+=env.grid(xx,yy,cell,cell,s.t,s);
-          if(chars[i]&&r<traceRows)out+=env.glyph(chars[i],xx,yy,cell,cell,pen,han);
+        let yy=y+top;
+        const repeats=number(s.mzcgsl,1,0,40)|0;
+        for(let r=0;r<practiceRows;r++){
+          const withPy=extraPinyin&&(!r||s.pytype==='every');
+          for(let i=0;i<n;i++){
+            const xx=x+i*cell,j=i%Math.max(1,chars.length);
+            const visible=r<traceRows&&i<chars.length*repeats&&i-j+chars.length<=n;
+            if(withPy){
+              out+=env.grid(xx,yy,cell,ph,'pinyin',s);
+              if(visible)out+=label(s.pyOverrides?.[chars[j]]||readings[j],xx,yy+ph*.76,cell,ph*.65,pen,true,'LocalPinyin');
+            }
+            const gy=yy+(withPy?ph:0);
+            out+=env.grid(xx,gy,cell,cell,s.t,s);
+            if(visible)out+=env.glyph(chars[j],xx,gy,cell,cell,pen,han);
+          }
+          yy+=cell+(withPy?ph:0);
         }
-        out+=ruling(x,y+end,cell*n,s,eg);
-        if(!en)return out;
+        y+=P(3);
+        out+='<g data-part="english-region">'+ruling(x,y+end,cell*n,s,eg);
+        if(!en)return out+'</g>';
         const tw=F.measure(en,eg.size,s);
         for(let k=0;k<copies;k++){
           const dx=indent+k*(tw+colGap);if(k&&dx+tw>cell*n)break;
           out+=F.draw(en,x+dx,y+end+eg.height*2/3+eg.offset,eg.size*Math.min(1,(cell*n-indent)/Math.max(tw,.01)),k?pen:ink,s);
-        }return out;
+        }return out+'</g>';
       },1.4));
     }
     function wordRow(v){
       const {en,cn,fields}=read(v),isAlpha=mode==='letters',isParts=mode==='parts',above=s.smwzwz==='sf';
-      const fixed=number(s.zckd,0)/10,offset=isAlpha?0:indent,tw=measure(en);
+      const fixed=number(s.zckd,0)/10,center=!!(fixed&&s.dwxys),offset=center?0:indent,tw=measure(en);
       const trailing=mode==='examples'&&/^\S+\s+[\u3400-\u9fff]/.test(v)?g.size/3:0;
-      const pitch=isAlpha&&fixed?P(Math.round(fixed/PX*10)/10+1):Math.max(tw+trailing+colGap,fixed?fixed+PX:0);
-      const per=Math.max(1,Math.floor((width-2*offset+colGap+(isAlpha?.5:.1))/Math.max(.1,pitch)));
+      const fixedPitch=fixed?P(Math.round(fixed/PX*10)/10+1):0;
+      const pitch=Math.max(tw+trailing+colGap,fixedPitch);
+      const per=Math.max(1,Math.floor((width-2*offset+Math.max(colGap,pitch-tw-trailing)+(isAlpha?.5:.1))/Math.max(.1,pitch)));
       const rules=String(s.mkgz||'lj').split('-'),pattern=(s.ycybz?'l':'')+rules.at(-1);
       const total=copies+(s.ycybz?1:0);
       const lines=Math.min(Math.max(1,traceRows),Math.max(1,Math.ceil(total/per)));
@@ -227,10 +262,10 @@
           const yy=y+(above?extra:0);
           let out=ruling(x,yy,width,s,g);
           for(let k=0;k<per&&k+j*per<total&&en;k++){
-            const i=j*per+k,kind=pattern[i]||(i?'j':'l');
+            const i=j*per+k,kind=pattern[i]||'j';
             if(kind==='i')continue;
             const xx=offset+k*pitch,limit=Math.min(width-xx,isAlpha?pitch:width-xx-indent);
-            out+=write(en,x+xx,yy,limit,kind==='l'?ink:pen,isAlpha);
+            out+=write(en,x+xx,yy,limit,kind==='l'?ink:pen,center);
           }
           if(isParts&&fields.length&&!j){
             const unit=v=>[...v].reduce((n,c)=>n+(/[\u3400-\u9fff]/.test(c)?1:.52),0);
@@ -251,15 +286,27 @@
     function columnRow(items,full=false){
       const count=full?1:cols,cell=full?width:slot,side=mode==='side',answer=mode==='answer',blue=mode==='phrases';
       const offset=blue?P(24):0;
-      const extra=!s.smwznoheight&&!side&&items.some(x=>x.cn)?desc:0;
+      const extra=!s.smwznoheight&&items.some(x=>x.cn)?desc:0;
       return row(h+extra,(x,y)=>{
         let out='';
         for(let j=0;j<count;j++){
           const {en='',cn=''}=items[j]||{},xx=x+j*(cell+space),yy=y+(s.smwzwz==='sf'?extra:0);
           out+=ruling(xx,yy,cell,s,g);
           if(side){
-            const dx=Math.min(id==='32950'?P(120):P(135),j?space:xx);
-            out+=label(cn||en,xx-dx+2,yy+h*.62,dx-3);
+            const dx=Math.min(id==='32950'?P(110):P(135),j?space:xx);
+            out+=label(cn,xx-dx,yy+(h+fs*.69)/2,dx-P(3),fs,'#000',false,'PingFang SC,sans-serif');
+            if(!en)continue;
+            if(id==='32950'){
+              const fixed=number(s.zckd)/10,center=!!(fixed&&s.dwxys),pad=center?0:indent;
+              const pitch=Math.max(measure(en)+colGap,fixed+PX,.1);
+              const pattern=String(s.mkgz||'lj').split('-').at(-1);
+              for(let k=0;k<copies;k++){
+                const pos=pad+k*pitch;
+                if(k&&pos+measure(en)>cell-pad+.01)break;
+                const kind=pattern[k]||'j';
+                if(kind!=='i')out+=write(en,xx+pos,yy,Math.min(cell-pos-pad,center?pitch:cell),kind==='l'?ink:pen,center);
+              }
+            }else out+=write(en,xx+indent,yy,cell-indent*2);
           }else{
             const pad=P(number(String(s.wzsxpy).split(/[,，]/)[1],blue?0:8,0,100));
             if(en)out+=write(en,xx+pad,yy,cell-pad*2);
@@ -269,7 +316,7 @@
                 const start=xx+cell+P(8)-(j?P(1):0);
                 out+='<g data-part="answer-line">'+line('M'+start+','+(yy+h-P(.45))+'h'+Math.min(len,P(119)),s.gc,P(1))+'</g>';
               }
-            }else if(cn)out+=label(cn,xx+pad,(s.smwzwz==='sf'?yy-(offset||desc):yy+h)+fs,cell-pad*2);
+            }else if(cn)out+=label(cn,xx+pad,(s.smwzwz==='sf'?yy-(offset||desc):yy+h)+fs*.85+P(2),cell-pad*2,fs,'#000',false,'PingFang SC,sans-serif');
           }
         }
         return out;
@@ -277,27 +324,53 @@
     }
     function dictation(section){
       const split=section.split(/^#.*(?:句子|短语).*$/m);
-      const parse=v=>v.split('\n').filter(x=>x.trim()).map(v=>read(v.trim()));
-      const words=parse(split[0]),sentences=parse(split.slice(1).join('\n'));
-      const right=mode==='correct',pitch=h+gap;
-      const maxH=env.sheetH-env.startY-(right?16:51);
+      const right=mode==='correct',maxH=env.sheetH-env.startY-(right?16:51);
       if(maxH<2*h+16)throw Error('听写纸高度不足，请降低格子大小或改为纵向。');
       const firstArea=Math.min(spaceY,maxH*.49);
-      const rows=Math.max(1,Math.floor((firstArea+gap)/pitch));
       const origin=Math.min(maxH-h,Math.max(firstArea+4,Math.min(maxH*.54,right?P(472.44):P(406.3))));
-      const sentenceRows=Math.max(1,Math.floor((Math.min(maxH-origin,right?P(430):P(360))+gap)/pitch));
-      const capacity=rows*cols;
-      for(let page=0;page<Math.max(1,Math.ceil(words.length/capacity),Math.ceil(sentences.length/sentenceRows));page++){
+      // Each region paginates its own variable-height rows and optional headings.
+      function region(text,full,limit){
+        const pages=[[]],count=full?1:cols;
+        let pending=[],y=0;
+        const append=r=>{
+          if(r.height>limit+.01)throw Error('内容高度超过听写区，请减小空段高度或格子大小。');
+          if(y+r.height>limit+.01){pages.push([]);y=0;}
+          pages.at(-1).push({r,y});y+=r.height+gap;
+        };
+        const flush=()=>{if(pending.length)append(columnRow(pending,full));pending=[];};
+        for(const raw of text.split('\n')){
+          const v=raw.trim();if(!v)continue;
+          if(v.startsWith('□')){
+            flush();
+            const m=v.slice(1).match(/^(\d+(?:\.\d+)?)[,，]?(.*)$/);
+            const height=number(m?.[1],number(s.khgd,10),0,1000);
+            append(row(height,(x,y)=>label(m?m[2]:v.slice(1),x,y+height*.8,width,Math.min(fs,height),ink)));
+          }else{pending.push(read(v));if(pending.length===count)flush();}
+        }
+        flush();
+        return index=>{
+          const entries=pages[index]||[];
+          if(s.tcwy){
+            const last=entries.at(-1);
+            let next=last?last.y+last.r.height+gap:0;
+            for(;next+h<=limit+.01;next+=h+gap)entries.push({r:columnRow([],full),y:next});
+          }
+          return {more:index+1<pages.length,draw:(x,y)=>entries.map(item=>item.r.draw(x,y+item.y)).join('')};
+        };
+      }
+      const words=region(split[0],false,firstArea);
+      const sentences=region(split.slice(1).join('\n'),true,Math.min(maxH-origin,right?P(430):P(360)));
+      for(let page=0;;page++){
         if(page)blocks.push({break:true});
-        const start=page*capacity,sections=words.slice(start,start+capacity),answers=sentences.slice(page*sentenceRows,(page+1)*sentenceRows);
+        const sections=words(page),answers=sentences(page);
         blocks.push(row(spaceY,(x,y)=>{
-          let out='';
-          for(let j=0;j<rows;j++)if(s.tcwy||j*cols<sections.length)out+=columnRow(sections.slice(j*cols,(j+1)*cols)).draw(x,y+j*pitch);
+          let out=sections.draw(x,y);
           const top=origin;
+          out+='<g data-part="sentence-region">';
           out+='<g data-part="wordCaption">'+label(s.wordCaption,x,y-3,width,4.6,ink)+'</g><g data-part="sentenceCaption">'+label(s.sentenceCaption,x,y+top-2,width,4.6,ink)+'</g>';
-          for(let j=0;j<sentenceRows;j++)if(s.tcwy||answers[j])out+=columnRow(answers[j]?[answers[j]]:[],true).draw(x,y+top+j*pitch);
-          return out;
+          return out+answers.draw(x,y+top)+'</g>';
         },0));
+        if(!sections.more&&!answers.more)break;
       }
     }
     // A page contains two independent writing areas. Continue each area at
@@ -305,11 +378,11 @@
     function pairedPhrases(section){
       const rows=section.split('\n'),cut=rows.findIndex(str=>str.startsWith('#'));
       const unit=rows.slice(0,cut<0?rows.length:cut),sentences=cut<0?[]:rows.slice(cut+1);
-      const title=unit[0]?.startsWith('□')?unit.shift().slice(1).replace(/^\d+(\.\d+)?[,，]?/,''):s.wordCaption;
+      const title=unit[0]?.startsWith('□')?unit.shift().slice(1).replace(/^\d+(\.\d+)?[,，]/,''):s.wordCaption;
       const sub=cut<0?s.sentenceCaption:rows[cut].slice(1);
-      const parse=v=>{const p=read(v);if(p.cn&&!v.includes('|'))p.en='';return p;};
+      const parse=v=>{const p=read(v);if(p.cn&&!v.includes('|')){p.en='';p.cn=v.trim();}return p;};
       const words=unit.map(parse),items=sentences.map(parse);
-      const head=P(Math.round(number(s.khgd,5,1,100)/PX))+gap,pitch=h+gap+(!s.smwznoheight?desc:0);
+      const head=P(Math.round(number(s.khgd,5,1,100)/PX*10)/10)+gap,pitch=h+gap+(!s.smwznoheight?desc:0);
       const reserve=head*2+P(6.8),rowsPerPage=Math.floor((spaceY-reserve+gap+.01)/pitch);
       if(rowsPerPage<2)throw Error('当前页面无法放下两个练习区，请减小字号、格高或行距。');
       const topRows=Math.max(1,Math.round(rowsPerPage*6/11)),bottomRows=rowsPerPage-topRows;
@@ -363,12 +436,12 @@
         if(mode==='bilingual'){for(const part of (v.includes('|')?[v]:v.split(/[，,]/)))if(part)mixed(part);continue;}
         if(['side','answer','phrases'].includes(mode)){
           const value=read(v);
-          if(mode==='phrases'&&value.cn&&!v.includes('|'))value.en='';
+          if(mode==='phrases'&&value.cn&&!v.includes('|')){value.en='';value.cn=v;}
           pending.push(value);if(pending.length===(full?1:cols))flush();continue;
         }
         if(mode==='plain'||mode==='guide'){
           const p=splitDescription(raw);
-          const lines=wrap(p.en,width-2*indent,g.size,s);
+          const lines=articleLines(p.en,width-2*indent,g.size,s);
           lines.forEach((line,i)=>{
             const group=[];
             for(let r=0;r<Math.max(1,traceRows)+(s.ycybz?1:0);r++)group.push({...createRow([{en:line,x:indent,kind:!r&&s.ycybz?'l':'j'}],!i&&!r?p.cn:'',s,g,width),gap:within||gap});

@@ -19,23 +19,23 @@ const phrasePractice='\n□4.8,🖋 重点短语\n|13.一双鞋\n|14.一杯水\n
 const jobs="\nfarmer|/ˈfɑːmə/|农民|A farmer grows rice.|农民种水稻。\ndriver|/ˈdraɪvə/|司机|The driver stops the bus.|司机停下公交车。\nprogrammer|/ˈprəʊɡræmə/|程序员|The programmer writes code.|程序员编写代码。\nnurse|/nɜːs/|护士|My sister is a nurse.|我姐姐是护士。\npilot|/ˈpaɪlət/|飞行员|The pilot flies a plane.|飞行员驾驶飞机。\ncook|/kʊk/|厨师|The cook makes soup.|厨师做汤。\nartist|/ˈɑːtɪst/|艺术家|The artist paints trees.|艺术家画树。";
 const meanings='\nplay|/pleɪ/|v. 玩耍|n. 戏剧\nwatch|/wɒtʃ/|v. 观看|n. 手表\nwater|/ˈwɔːtə/|n. 水|v. 浇水\npark|/pɑːk/|n. 公园|v. 停车\nwork|/wɜːk/|n. 工作|v. 工作\ncook|/kʊk/|n. 厨师|v. 烹饪\nmatch|/mætʃ/|n. 比赛|v. 匹配\nwell|/wel/|adv. 好地|n. 井\nright|/raɪt/|adj. 正确的|n. 右边\nclean|/kliːn/|adj. 干净的|v. 打扫\nopen|/ˈəʊpən/|adj. 开着的|v. 打开\nfall|/fɔːl/|n. 秋天|v. 落下\nplant|/plɑːnt/|n. 植物|v. 种植\nfast|/fɑːst/|adj. 快的|adv. 快速地\nwalk|/wɔːk/|v. 走路|n. 散步';
 const english={
- 1013:['letters',1,letters,{fonttype:hand,cgjj:0,fgxxx:'on',gc:'#999999',gzhjj:75,headcont:head,jxcolor:'#ff9999',mkgz:'ljiiijiiiii',mzcs:10,tc:'#ff9999',tcwy:true,xtcx:'1',zckd:176,dwxys:'#c1c1c1,0,2,0.5,17.86'}],
+ 1013:['letters',1,letters.replace(/^([MTWY]) /gm,'$1'),{fonttype:hand,cgjj:0,fgxxx:'on',gc:'#999999',gzhjj:75,headcont:'[Name：][Class：][Date：              ]',jxcolor:'#ff9999',mkgz:'ljiiijiiiii',mzcs:10,tc:'#ff9999',tcwy:true,xtcx:'1',zckd:176,dwxys:'#c1c1c1,0,2,0.5,17.86'}],
  3871:['plain',1,article,{...plain,gc:'#ffffff'}],
  10577:['translate',1,zh+'\n'+extraChinese.split('\n').slice(0,9).join('\n'),{yzy:'3,1',yzyns:10,ppd:'35-8-15-8',gc:'#4f4f4f',jxcolor:'#895634',xtcx:'2',gzhjj:38,smwzwz:'sf',tcwy:true,titlestr:'单词默写：汉译英',headcont:school}],
  10578:['meaning',1,latin+'\ndesk\nchair\npaper',{yzy:'3,1',yzyns:10,ppd:'38-8-17-8',fonttype:sea,gsize:10,gzhjj:140,gc:'#4f4f4f',jxcolor:'#895634',xtcx:'2',mh:0,mzcs:1,tcwy:true,titlestr:'英译汉默写',headcont:school,subheading:'把单词意思写在下方'}],
  17485:['repeat',1,words+'\ndesk书桌',{yzy:'2,1',yzyns:6,ppd:'35-8-17-8',fgxxx:'dotted',xtcx:'2',gzhjj:88,smwznoheight:true,tcwy:true,titlestr:'两列英文单词',titleFirstOnly:true,headcont:'[name:    ][class:    ][date:    ]'}],
- 18320:['bilingual',1,'您好|hello\n请坐|sit down\n谢谢|thank you\n不客气|you are welcome\n对不起|sorry',{fonttype:hand,titlestr:'中英词对照练习',headcont:'[姓名：][班级：][日期：             ]',ppd:'8-15-17-15',gsize:15,gzhjj:140,n:12,bsxs:true,pytype:'dz',mzcs:2,bsmb:'#ff9999'}],
+ 18320:['bilingual',1,'您好|hello\n请坐|sit down please\n谢谢|thank you\n不客气|You are welcome\n对不起|I\'m sorry',{fonttype:hand,titlestr:'中英词对照练习',headcont:'[姓名：][班级：][日期：             ]',ppd:'8-15-17-15',gsize:15,gzhjj:140,n:12,bsxs:true,xsxm:'bhs',syxx:' ',mzcgsl:1,pytype:'dz',mzcs:2,bsmb:'#ff9999'}],
  23542:['letters',1,letters,{yzy:'2,1',yzyns:6,ppd:'38-7-15-7',fonttype:sea,cgjj:0,fgxxx:'on',gc:'#999999',gzhjj:65,jxcolor:'#777777',mkgz:'ljjjiiiiii',mzcs:10,tc:'#f9c1c1',tcwy:true,xtcx:'1',zckd:180,dwxys:'#ffffff,0,0,5,18.26',titlestr:'英文字母练习纸',headcont:school}],
  25295:['dictation',4,'ruler尺子\nname\nbook\nhand\n苹果\n老师\n学校\n班级\n#句子\nI like reading.我喜欢阅读。\n_\n_\n_\n_',{ppd:'18-18-150-18',titlestr:'每日英语单词句子听写纸',headcont:'[姓名：#40_# 班级：#30_# 学号：#20_#][第#20_#天]',gc:'#4f4f4f',gsize:10,gzhjj:96,smwznoheight:true,zkljj:20,tcwy:true}],
  25297:['correct',3,zh.split('\n').slice(0,18).join('\n')+'\n#句子\n|请打开这本书。\n|这是我的老师。\n_\n_\n_\n_',{ppd:'41-46-137-17',titlestr:'每日英语单词句子听写纸',headcont:'[姓名：#40_# 班级：#30_# 学号：#20_#][第#20_#天]',gc:'#4f4f4f',gsize:10,gzhjj:90,smwznoheight:true,zkljj:20,tcwy:true}],
  26929:['word',1,termList,{...lookup,hzfsize:18}],
  27483:['guide',1,article,{...plain,gc:'#aaaaaa',fgxxx:'dottedsolid'}],
- 32950:['side',1,zh+'\n'+extraChinese,{titlestr:'单词默写：汉译英',headcont:school,yzy:'2,1',ppd:'38-15-15-45',gc:'#777777',fgxxx:'dotted',gzhjj:80,smwznoheight:true,hzfsize:20,tcwy:true}],
+ 32950:['side',1,zh+'\n'+extraChinese,{titlestr:'单词默写：汉译英',headcont:'[姓名：#40_#][班级：#30_#][日期：#25_#][评分：#20_#]',yzy:'2,1',ppd:'38-15-15-45',gc:'#777777',fgxxx:'dotted',gzhjj:80,smwznoheight:true,hzfsize:20,tcwy:true}],
  37989:['word',1,termList,{...lookup,fgxxx:'on',gzhjj:'50-40',kh:1,zckd:'380自动-280'}],
  39550:['examples',1,examples,{fonttype:hand,headcont:head,footcont:'[ ][第 #页码# 页][ ]',fgxxx:'on',gc:'#777777',tc:'#feb2b2',gzhjj:88,mkgz:'j-l',smwznoheight:true}],
  42469:['side',2,zh+'\n'+extraChinese,{titlestr:'单词默写：汉译英',headcont:ruled,ppd:'15-15-17-48',gzhjj:80,smwznoheight:true,zkljj:460,tcwy:true}],
  42472:['answer',2,latin+'\ndesk\nchair\npaper',{titlestr:'单词英译汉',headcont:ruled,ppd:'15-48-17-15',fgxxx:'dotted',gzhjj:80,zkljj:500,khgd:10}],
- 49934:['parts',1,'name|/neɪm/|n. 名字|vt. 命名|adj. 著名的\nbook|/bʊk/|n. 书本|v. 预订\nlight|/laɪt/|n. 光|adj. 轻的|v. 点亮'+meanings,{headcont:head,fgxxx:'dottedsolid',fonttype:sea,gc:'#666666',gsize:10,gzhjj:94,mzcs:2,smwznoheight:true,tcwy:true}],
+ 49934:['parts',1,'name|/neɪm/|n. 名字|vt. 命名|adj. 著名的\nbook|/bʊk/|n. 书本|v. 预订\nlight|/laɪt/|n. 光|adj. 轻的|v. 点亮'+meanings,{headcont:'[Name：][Class：][Date：            ]',fgxxx:'dottedsolid',fonttype:sea,gc:'#666666',gsize:10,gzhjj:94,mzcs:2,smwznoheight:true,tcwy:true}],
  50051:['phrases',2,phrases+phrasePractice,{...phrase,tcwy:true}],
  50193:['phrases',2,phrases+'\n#重点句子\n|1. 你存钱了吗？\n|2. 我每周都会存钱。\n|3. 这本书多少钱？\n@@\n'+phrasePractice.trim().replace('□4.8,','□')+'\n#重点句子\n|4. 我打算买一份生日礼物。\n|5. 我们一起去购物吧。',{...phrase,wordCaption:'🖋 重点单词',sentenceCaption:'🖋 重点句子'}],
  58127:['split',1,'stu+dent|/ˈstjuːdənt/|学生\ntea+cher|/ˈtiːtʃə/|教师\npen+cil|/ˈpensəl/|铅笔\nwin+dow|/ˈwɪndəʊ/|窗户\nair+plane|/ˈeəpleɪn/|飞机\nfoot+ball|/ˈfʊtbɔːl/|足球\nrain+bow|/ˈreɪnbəʊ/|彩虹\nre+cep+tion+ist|/rɪˈsepʃənɪst/|接待员',{...lookup,titlestr:'',fonttype:sea,cgjj:6,fgxxx:'dotted',gzhjj:'60-30',kh:1,tc:'#cccccc',ybzc:'#000000',zckd:'350自动-330',hzfsize:18}],
@@ -51,7 +51,7 @@ function settings(x){
    titlestr:'',headcont:'',footcont:'',cborder:'0',fonttype:'HengShuiTi1.woff',mkgz:'lj',gsize:12,fsize:100,tcwy:false,fgxxx:'solid',xtcx:'1-0.5',smwznoheight:false,smwzwz:'xf',
    mh:1,kh:0,gzhjj:88,zckd:'自动',mzcs:3,cgjj:10,hzfsize:18,tc:'#cccccc',gc:'#13b061',jxcolor:'#ff3d00',ybzc:'#333333',wzsxpy:'0',
    splitFirst:'#e73562',splitSecond:'#1c76cc',wordCaption:'单词：',sentenceCaption:'短语 / 句子：',correctionCaption:'订正栏',
-   titleColor:({10577:'#666666',10578:'#666666',23542:'#000000',32950:'#666666',50051:'#666666',50193:'#666666'})[id],
+   titleColor:({25295:'#000000',25297:'#000000',10577:'#666666',10578:'#666666',23542:'#000000',32950:'#666666',50051:'#666666',50193:'#666666'})[id],
    ...opts};
  }
  const s={styleId:id,titlestr:name.replace(/[（(]高级VIP[）)]/,''),words:'天地人日月山水田火',tcwy:false};

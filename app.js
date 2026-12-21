@@ -75,7 +75,7 @@
   if(pending){try{const p=JSON.parse(pending);if(p.template===template.id){state=normalize(p.state);sessionStorage.removeItem('ezt-import');}}catch{}}
   function field(name,label,opts={}){
     let control='', value=state[name]??'';
-    if(state.measuredChinese&&opts.options&&!opts.options.some(o=>String(o[0])===String(value)))opts={...opts,options:[[value,String(value).trim()||'默认'],...opts.options]};
+    if((state.measuredChinese||state.measuredEnglish)&&opts.options&&!opts.options.some(o=>String(o[0])===String(value)))opts={...opts,options:[[value,String(value).trim()||'默认'],...opts.options]};
     if(opts.options)control=`<select name="${name}" aria-label="${E(label)}">${opts.options.map(o=>`<option value="${E(o[0])}" ${String(o[0])===String(value)?'selected':''}>${E(o[1])}</option>`).join('')}</select>`;
     else if(opts.type==='checkbox')control=`<input type="checkbox" name="${name}" aria-label="${E(label)}" ${value?'checked':''}>`;
     else control=`<input name="${name}" type="${opts.type||'text'}" aria-label="${E(label)}" value="${E(value)}" ${opts.min!==undefined?`min="${opts.min}"`:''} ${opts.max!==undefined?`max="${opts.max}"`:''} ${opts.step?`step="${opts.step}"`:''} ${opts.list?`list="${opts.list}"`:''}>`;
@@ -113,7 +113,7 @@
       bilingual:'每行输入 中文词语|英文，例如 你好|hello。也可用逗号分隔纯中文词语。',
       parts:'用 | 分隔单词、音标和多组词性与释义，例如 book|/bʊk/|n. 书|v. 预订。',
       phrases:'□ 开头为小标题。输入 |中文 显示提示，#重点句子 以下改用通栏。每行一项。',
-      side:'每行一个中文提示，英文书写区留空。',
+      side:'只输入中文可留空练习区，输入 book书本 可在格内显示英文。',
       meaning:'每行一个英文单词，下方留白写中文。',
       translate:'每行一个中文词语，先从上往下排列，填满后换栏。',
       answer:'每行一个单词。同一行左右排列，每个单词右侧留出译文横线。',
@@ -124,13 +124,22 @@
     const fields=[];
     if(!state.titleColor)state.titleColor=['guide','plain'].includes(mode)?'#952727':state.gc;
     if(['dictation','correct'].includes(mode)){
-      hints[mode]='单词和短语分区填写。每行一个单词或中文提示，_ 表示空位，#句子 后面的内容单独排版。';
+      hints[mode]='单词和短语分区填写。□ 开头插入空段或小标题。每行一个单词或中文提示，_ 表示空位，#句子 后面的内容单独排版。';
       for(const [key,label] of [['wordCaption','单词栏名'],['sentenceCaption','句子栏名'],['correctionCaption','订正栏名']])fields.push(field(key,label));
     }
     if(mode==='split'){
       fields.push(field('splitFirst','分色一',{type:'color'}),field('splitSecond','分色二',{type:'color'}));
     }
-    if(mode==='bilingual')fields.push('<button type="button" id="pinyin-edit">校正拼音</button>',field('showCount','笔画数',{type:'checkbox'}),field('bsxs','显示笔顺',{type:'checkbox'}),field('n','每行格数',{type:'number',min:2,max:40}),field('pytype','拼音',{options:[['dz','显示'],[' ','隐藏']]}));
+    if(mode==='bilingual'){
+      const source=TEMPLATES.find(t=>t.id==='ciyusz');
+      for(const name of ['n','mzcgsl','pytype','xsxm','syxx','bsxs']){
+        if(form.elements.namedItem(name))continue;
+        const f=source.fields.find(f=>f.name===name);
+        const opts=f.tag==='select'?{options:f.options.map(o=>[o.value,o.text])}:name==='bsxs'?{type:'checkbox'}:{type:'number',min:name==='n'?2:0,max:40};
+        fields.push(field(name,f.label||name,opts));
+      }
+      if(!$('#pinyin-edit'))fields.push('<button type="button" id="pinyin-edit">校正拼音</button>');
+    }
     if(state.styleId==='17485')fields.push(field('titleFirstOnly','首页标题',{type:'checkbox',help:'只在第一张纸上显示标题。使用 @@ 设置分页面标题时按输入内容显示。'}));
     if('subheading' in state)fields.push(field('subheading','附加标题'));
     if(state.titlestr!==undefined)fields.push(field('titleColor','标题颜色',{type:'color'}));
@@ -245,7 +254,7 @@
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米；一个数字代表四边相同。'})+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>'+field('yeshu','空纸页数',{type:'number',min:1,max:100});
     $('#paper-more').innerHTML=field('ppd','纸张边距',{class:'wide',help:'上-右-下-左，单位毫米。'})+field('papercx','纸张出血',{help:'四边扩展尺寸，毫米；例如3或3-3-3-0。'})+field('yzyns','横向内缩',{type:'number',min:0,max:50,step:'any'})+field('yzynszx','纵向内缩',{type:'number',min:0,max:50})+field('secondfont','次字体',{class:'wide'})+field('toolbc','显示标尺',{type:'checkbox'})+(template.id==='kong'?field('yeshu','生成页数',{type:'number',min:1,max:100}):'')+'<button type="button" id="background-image">背景图</button><button type="button" id="remove-background">清除背景</button>';
     const splitControl=form.elements.namedItem('yzy');splitControl.insertAdjacentHTML('beforeend','<option value="1,3">横1竖3</option><option value="3,2">横3竖2</option>');splitControl.value=state.yzy;
-    $('#grid-tools').innerHTML=`<b>格子</b>${field('gc','',{type:'color'})}${field('t','',{options:grids})}${field('gsize','大小',{help:'单位毫米，输入“自动”按每行格数计算。英文 12|3,2|r0,3 依次指定格高、内线与外线虚线。中文 15|0.6|r3 指定格高、辅助线粗细和圆点间隔。'})}${field('gzyj','圆角',{type:'number',min:0,max:50})}${field('bjtmd','透明度',{type:'number',min:0,max:100.9,step:'0.1'})}${field('fsize','字号',{type:'number',min:30,max:180})}<button type="button" id="combo" class="teal">组合格</button>`;
+    $('#grid-tools').innerHTML=`<b>格子</b>${field('gc','',{type:'color'})}${field('t','',{options:grids})}${field('gsize','大小',{help:'单位毫米，输入“自动”按每行格数计算。英文 12|3,2|r0,3 依次指定格高、内线与外线虚线。中文 15|0.6|r3 指定格高、辅助线粗细和圆点间隔。'})}${field('gzyj','圆角',{type:'number',min:0,max:50})}${field('bjtmd','透明度',{type:'number',min:0,max:100.9,step:'0.1',help:'整数为背景不透明度百分比，小数控制虚线不透明度。例如 50.6 表示背景 50%、虚线 60%。'})}${field('fsize','字号',{type:'number',min:30,max:180})}<button type="button" id="combo" class="teal">组合格</button>`;
     $('#main-controls').innerHTML=[
       field('n','每行格数',{type:'number',min:1,max:50}),field('mh','描字行数',{type:'number',min:0,max:30}),field('kh','空行数量',{type:'number',min:0,max:30}),
       field('interval','间隔描字',{options:[['all','连续描写'],['alternate','间隔留空']]}),field('tc','描字颜色',{type:'color'}),field('gzhjj','行间距',{help:'10代表1毫米；自动按1毫米间隔。'}),
@@ -385,6 +394,7 @@
   function guidelineDialog(){
     const [color='#b9b9b9',angle='0',dash='2',width='.5',space='10']=String(state.dwxys||'').split(',');
     showModal('定位线设置',`<div class="modal-grid">${dataInput('guide-color','线条颜色',color||'#b9b9b9','color')}${dataInput('guide-angle','倾斜角度',angle,'number')}${dataInput('guide-dash','虚线长度 / px（0=实线）',dash,'number')}${dataInput('guide-width','线条粗细 / px',width,'number')}${dataInput('guide-space','线条间距 / mm',space,'number')}</div><div class="modal-actions"><button id="clear-guides">取消定位线</button><button id="apply-guides" class="primary">应用</button></div>`);
+    for(const input of modal.querySelectorAll('input[type="number"]'))input.step='any';
     const apply=value=>{checkpoint();state.dwxys=value;const hidden=form.elements.namedItem('dwxys');if(hidden)hidden.value=value;modal.close();schedule();};
     $('#clear-guides').onclick=()=>apply('');
     $('#apply-guides').onclick=()=>apply(['guide-color','guide-angle','guide-dash','guide-width','guide-space'].map(k=>modal.querySelector(`[data-key="${k}"]`).value).join(','));
@@ -518,7 +528,13 @@
     }}catch(err){w.close();toast(err.message);return;}
     let sheets=printSheets.map(svg=>'<div class="print-page">'+svg+'</div>').join('');
     const imported=state.customFont?`@font-face{font-family:'${state.customFont.name}';src:url('${state.customFont.data}')}`:'';
-    w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${E(new URL('.',location.href).href)}"><title>${E(exportName(''))}</title><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${imported}@page{size:${rendered.width}mm ${rendered.height}mm;margin:0}html,body{margin:0;padding:0}body{background:#eee;line-height:0}.print-page{margin:12px auto;width:${rendered.width}mm;height:${rendered.height}mm;overflow:hidden;break-inside:avoid;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}.sheet{display:block;margin:0;width:${rendered.width}mm;height:${rendered.height}mm;background:white}.overlay-hit{display:none}button{display:block;margin:20px auto;padding:12px 28px;font-size:16px}@media print{body{background:white}button{display:none}.print-page{margin:0}}</style></head><body><button onclick="window.print()">打印 / 另存为 PDF</button>${sheets}</body></html>`);w.document.close();await w.document.fonts.ready;w.focus();w.print();
+    w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><base href="${E(new URL('.',location.href).href)}"><title>${E(exportName(''))}</title><style>@font-face{font-family:LocalKai;src:url('font/文鼎ＰＬ简中楷.woff')}@font-face{font-family:LocalPinyin;src:url('font/HwyPinyin.woff')}${imported}@page{size:${rendered.width}mm ${rendered.height}mm;margin:0}html,body{margin:0;padding:0}body{background:#eee;line-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-page{margin:12px auto;width:${rendered.width}mm;height:${rendered.height}mm;overflow:hidden;break-inside:avoid;break-after:page;page-break-after:always}.print-page:last-child{break-after:auto;page-break-after:auto}.sheet{display:block;margin:0;width:${rendered.width}mm;height:${rendered.height}mm;background:white}.overlay-hit{display:none}button{display:block;margin:20px auto;padding:12px 28px;font-size:16px}@media print{body{background:white}button{display:none}.print-page{margin:0}}</style></head><body><button onclick="window.print()">打印 / 另存为 PDF</button>${sheets}</body></html>`);w.document.close();
+    // Wait for the new document's font and image loads before opening print preview.
+    const doc=w.document;
+    if(doc.readyState==='loading')await new Promise(resolve=>w.addEventListener('load',resolve,{once:true}));
+    if(doc.body)void doc.body.offsetHeight;
+    await doc.fonts.ready;
+    if(!w.closed){w.focus();w.print();}
   }
   function showLibrary(){
     const lib=read('ezt-library',[]),draft=read('ezt-draft',null);
@@ -527,7 +543,11 @@
     for(const b of modal.querySelectorAll('[data-load]'))b.onclick=()=>loadDocument(lib[Number(b.dataset.load)]);
     for(const b of modal.querySelectorAll('[data-remove]'))b.onclick=()=>{lib.splice(Number(b.dataset.remove),1);store('ezt-library',lib);showLibrary();};
   }
-  form.addEventListener('input',()=>{checkpoint();sync();schedule();});
+  form.addEventListener('input',event=>{
+    checkpoint();
+    if(event.target.name==='xsxm'&&state.layout==='bilingual')state.showCount=true;
+    sync();schedule();
+  });
   form.addEventListener('change',e=>{if(e.target.id==='template-select')location.href=TEMPLATES.find(t=>t.id===e.target.value).url;else if(e.target.name){sync();schedule();}});
   form.onsubmit=e=>{e.preventDefault();sync();renderNow();toast('已在本地生成字帖');};
   $('#advanced').onclick=()=>{$('#more-controls').classList.toggle('hidden');$('#advanced').textContent=$('#more-controls').classList.contains('hidden')?'▦ 全部配置':'▦ 收起配置';};
@@ -541,7 +561,7 @@
   $('#preview').addEventListener('dblclick',e=>{
     const part=e.target.closest('[data-part]')?.dataset.part;
     if(part&&state.measuredEnglish){
-      if(part==='sentence-region'){$('#edit-regions')?.click();return;}
+      if(part==='sentence-region'||part==='english-region'){$('#edit-regions')?.click();return;}
       const control=form.elements.namedItem(part);
       if(control){if(control.closest('#more-controls'))$('#more-controls').classList.remove('hidden');control.focus();control.select?.();return;}
     }
