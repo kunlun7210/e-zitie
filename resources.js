@@ -6,6 +6,7 @@
     plans:'layouts.js?v=6.5',sheets:'worksheet-plan.js?v=6.5',chinese:'chinese.js?v=6.5',
     english:'english.js?v=6.5',dictionary:'characters.js?v=6.6'};
   function load(name){
+    if(name==='english'&&window.EnglishLayout)return Promise.resolve();
     if(scripts.has(name))return scripts.get(name);
     const job=new Promise((resolve,reject)=>{
       const el=document.createElement('script');

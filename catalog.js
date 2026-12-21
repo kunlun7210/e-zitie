@@ -10,7 +10,16 @@ names.forEach((name,i)=>{
  btn.onclick=()=>{if(!i){selected.clear();$('search').value=''}else if(selected.has(key))selected.delete(key);else selected.add(key);draw()};
  $('tags').append(btn);
 });
+let queued=false;
+function prepareEditor(){
+ if(queued||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return;
+ queued=true;
+ const link=document.createElement('link');
+ link.rel='prefetch';link.as='script';link.href='editor-bundle.js?v=6.6.1';
+ document.head.append(link);
+}
 function draw(){
+ if(selected.has('4'))prepareEditor();
  const q=$('search').value.trim().toLowerCase(),small=$('catalog').classList.contains('small'),latest=$('sort').value==='new';
  Array.from($('tags').children).forEach((b,i)=>b.setAttribute('aria-pressed',i?selected.has(String(i)):!selected.size));
  const items=STYLES.filter(x=>(!selected.size||x.tags.some(t=>selected.has(t)))&&(x.title.toLowerCase().includes(q)||x.id===q));

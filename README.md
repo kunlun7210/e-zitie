@@ -16,7 +16,7 @@
 
 压缩兼容使用 [LZ-String](vendor/lz-string-LICENSE)（pieroxy，MIT），增加了解压长度限制。
 
-此目录可直接部署到 GitHub Pages。使用 main 分支根目录发布。修改 editor.html、templates.js 或中英词练习样例后，运行 node tools/compact.cjs 生成入口、模板索引和笔顺文件。样例用字改变时，用装有 FontTools 的 Python 运行 tools/lesson-font.py 重建字形子集。运行 node tools/check-compact.cjs 检查一致性。更换字体或数据时同步更新 resources.js 内的缓存版本和编辑页中对应的脚本版本。
+此目录可直接部署到 GitHub Pages。使用 main 分支根目录发布。修改编辑器脚本、editor.html、templates.js 或中英词练习样例后，运行 node tools/compact.cjs 生成脚本合并包、入口、模板索引和笔顺文件，并同步更新 editor.html、catalog.js 中的合并包版本。样例用字改变时，用装有 FontTools 的 Python 运行 tools/lesson-font.py 重建字形子集。运行 node tools/check-compact.cjs 检查一致性。更换字体或数据时同步更新 resources.js 内的缓存版本和编辑页中对应的脚本版本。
 
 本地预览可在目录中运行 python3 -m http.server 8847 --bind 127.0.0.1 后访问 http://127.0.0.1:8847/ 。
 
